@@ -87,6 +87,33 @@ const MessageTicks = ({ status, isLight = false }: { status?: string; isLight?: 
     );
 };
 
+const renderPreview = (content: string) => {
+    if (!content) return '';
+    if (content.startsWith('[Media: image]')) return '📷 Image';
+    if (content.startsWith('[Media: video]')) return '🎥 Video';
+    if (content.startsWith('[Media: audio]')) return '🎵 Audio';
+    if (content.startsWith('[Media: document]')) return '📄 Document';
+    if (content.startsWith('[Unsupported message type:')) return 'Unsupported message';
+    return content;
+};
+
+const MessageContent = ({ content }: { content: string }) => {
+    if (!content) return null;
+    
+    if (content.startsWith('[Media: image]')) {
+        const url = content.replace('[Media: image]', '').trim();
+        return (
+            <div className="flex flex-col gap-1">
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                    <img src={url} alt="Shared Media" className="max-w-full h-auto max-h-64 rounded-lg object-contain cursor-pointer" />
+                </a>
+            </div>
+        );
+    }
+    
+    return <p className="text-sm leading-relaxed whitespace-pre-wrap">{content}</p>;
+};
+
 interface LeadInfo {
     id: string;
     customerPhone: string;
@@ -411,7 +438,7 @@ export default function ConversationsPage() {
                                         )}
                                         <p className={`text-xs truncate mt-0.5 flex items-center gap-0.5 ${conv.unreadCount > 0 ? 'font-medium text-gray-900' : 'text-gray-500'}`}>
                                             {conv.lastMessageSender !== 'CUSTOMER' && <MessageTicks status={conv.lastMessageSender ? 'SENT' : undefined} />}
-                                            {conv.lastMessage}
+                                            {renderPreview(conv.lastMessage)}
                                         </p>
                                     </div>
                                 </div>
@@ -482,7 +509,7 @@ export default function ConversationsPage() {
                                                     {msg.sender === 'CUSTOMER' ? 'Customer' : msg.sender === 'BOT' ? 'AI Bot' : 'You'}
                                                 </span>
                                             </div>
-                                            <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                                            <MessageContent content={msg.content} />
                                             <p className={`text-[10px] mt-1 flex items-center justify-end gap-0.5 ${msg.sender === 'CUSTOMER' ? 'text-gray-400' : 'text-white/60'}`}>
                                                 {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                 {msg.sender !== 'CUSTOMER' && <MessageTicks status={msg.status || 'SENT'} isLight={true} />}
