@@ -42,6 +42,7 @@ COPY --from=builder /app/packages/shared ./packages/shared
 COPY --from=builder /app/backend/package.json ./backend/
 COPY --from=builder /app/backend/dist ./backend/dist
 COPY --from=builder /app/backend/prisma ./backend/prisma
+COPY --from=builder /app/backend/public ./backend/public
 
 WORKDIR /app/backend
 RUN pnpm install --prod --frozen-lockfile

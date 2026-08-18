@@ -103,10 +103,55 @@ const MessageContent = ({ content }: { content: string }) => {
     if (content.startsWith('[Media: image]')) {
         const url = content.replace('[Media: image]', '').trim();
         return (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 mt-1 mb-1">
                 <a href={url} target="_blank" rel="noopener noreferrer">
-                    <img src={url} alt="Shared Media" className="max-w-full h-auto max-h-64 rounded-lg object-contain cursor-pointer" />
+                    <img src={url} alt="Shared Media" className="max-w-full h-auto max-h-64 rounded-lg object-contain cursor-pointer bg-black/5" />
                 </a>
+            </div>
+        );
+    }
+
+    if (content.startsWith('[Media: video]')) {
+        const url = content.replace('[Media: video]', '').trim();
+        return (
+            <div className="flex flex-col gap-1 mt-1 mb-1">
+                <video src={url} controls className="max-w-full h-auto max-h-64 rounded-lg bg-black/5" />
+            </div>
+        );
+    }
+
+    if (content.startsWith('[Media: audio]')) {
+        const url = content.replace('[Media: audio]', '').trim();
+        return (
+            <div className="flex flex-col gap-1 mt-1 mb-1 w-full min-w-[200px]">
+                <audio src={url} controls className="w-full h-10" />
+            </div>
+        );
+    }
+
+    if (content.startsWith('[Media: document]')) {
+        const url = content.replace('[Media: document]', '').trim();
+        const filename = url.split('/').pop()?.split('?')[0] || 'Document';
+        return (
+            <div className="flex flex-col gap-1 mt-1 mb-1">
+                <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 p-2.5 rounded-lg bg-black/5 hover:bg-black/10 transition-colors border border-black/10">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-600">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
+                    <span className="text-sm font-medium text-gray-700 truncate max-w-[150px]">{filename}</span>
+                </a>
+            </div>
+        );
+    }
+    
+    if (content.startsWith('[Unsupported message type:')) {
+        return (
+            <div className="italic text-gray-500 text-sm py-1">
+                Unsupported message type
             </div>
         );
     }

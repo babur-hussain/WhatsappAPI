@@ -40,10 +40,11 @@ export default function LoginScreen() {
             <View className="absolute bottom-[-10%] right-[-20%] w-96 h-96 bg-violet-600/20 rounded-full blur-3xl opacity-50 dark:opacity-50 opacity-100" />
 
             <ScrollView
-                contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 32 }}
+                contentContainerStyle={{ flexGrow: 1 }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
             >
+                <View className="flex-1 justify-center px-8 py-12">
                 {/* Header */}
                 <View className="mb-12">
                     <Text className="text-5xl font-black text-slate-900 dark:text-white mb-3 tracking-tight">
@@ -105,6 +106,7 @@ export default function LoginScreen() {
                             <Text className="text-white font-bold text-lg">Sign In</Text>
                         )}
                     </TouchableOpacity>
+                </View>
                 </View>
             </ScrollView>
         </KeyboardAvoidingView>

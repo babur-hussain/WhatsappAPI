@@ -21,9 +21,13 @@ export default function ConversationsScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState<FilterType>('All');
+    const [selectedChats, setSelectedChats] = useState<string[]>([]);
+    
     const router = useRouter();
     const { user, logout } = useAuth();
     const insets = useSafeAreaInsets();
+    
+    const isSelectionMode = selectedChats.length > 0;
 
     const fetchConversations = async () => {
         try {
@@ -249,6 +253,16 @@ export default function ConversationsScreen() {
         );
     };
 
+    const toggleSelection = (id: string) => {
+        setSelectedChats(prev => {
+            if (prev.includes(id)) {
+                return prev.filter(chatId => chatId !== id);
+            } else {
+                return [...prev, id];
+            }
+        });
+    };
+
     const renderItem = ({ item }: { item: any }) => {
         const name = item.customerName || item.customerPhone;
         const initial = name.charAt(0).toUpperCase();
@@ -256,20 +270,35 @@ export default function ConversationsScreen() {
         const textColor = getTextAvatarColor(name);
         const time = formatTime(item.lastMessageTime);
         const unread = item.unreadCount > 0;
+        const isSelected = selectedChats.includes(item.id);
 
         return (
             <TouchableOpacity 
-                className="flex-row items-center px-4 py-3 bg-white dark:bg-slate-950 active:bg-slate-100 dark:active:bg-slate-900"
+                className={`flex-row items-center px-4 py-3 active:bg-slate-100 dark:active:bg-slate-900 ${isSelected ? 'bg-[#E7FCE3]/60 dark:bg-[#0A332C]/60' : 'bg-white dark:bg-slate-950'}`}
                 activeOpacity={0.7}
-                onPress={() => router.push(`/chat/${item.id}`)}
+                onLongPress={() => toggleSelection(item.id)}
+                onPress={() => {
+                    if (isSelectionMode) {
+                        toggleSelection(item.id);
+                    } else {
+                        router.push(`/chat/${item.id}`);
+                    }
+                }}
             >
-                {item.profilePicture ? (
-                    <Image source={{ uri: item.profilePicture }} className="w-[52px] h-[52px] rounded-full mr-3" />
-                ) : (
-                    <View className={`w-[52px] h-[52px] rounded-full ${avatarColor} items-center justify-center mr-3`}>
-                        <Text className={`${textColor} font-normal text-2xl`}>{initial}</Text>
-                    </View>
-                )}
+                <View>
+                    {item.profilePicture ? (
+                        <Image source={{ uri: item.profilePicture }} className="w-[52px] h-[52px] rounded-full mr-3" />
+                    ) : (
+                        <View className={`w-[52px] h-[52px] rounded-full ${avatarColor} items-center justify-center mr-3`}>
+                            <Text className={`${textColor} font-normal text-2xl`}>{initial}</Text>
+                        </View>
+                    )}
+                    {isSelected && (
+                        <View className="absolute bottom-0 right-2 bg-[#25D366] rounded-full w-5 h-5 items-center justify-center border-2 border-white dark:border-slate-950">
+                            <Ionicons name="checkmark" size={14} color="white" />
+                        </View>
+                    )}
+                </View>
                 
                 <View className="flex-1 justify-center border-b border-slate-100 dark:border-slate-800/60 pb-3 pt-1">
                     <View className="flex-row justify-between items-center mb-1">
@@ -327,7 +356,7 @@ export default function ConversationsScreen() {
                 className="px-4 pb-2 flex-row justify-between items-center bg-white dark:bg-slate-950"
                 style={{ paddingTop: Math.max(insets.top, 16) }}
             >
-                <Text className="text-[#25D366] font-bold text-2xl tracking-tight">WhatsApp</Text>
+                <Text className="text-[#25D366] font-bold text-2xl tracking-tight">LoomiFlow</Text>
                 {/* Icons removed per user request */}
             </View>
 
@@ -355,9 +384,47 @@ export default function ConversationsScreen() {
         </View>
     );
 
+    const SelectionActionBar = () => {
+        if (!isSelectionMode) return null;
+        
+        return (
+            <View 
+                className="absolute top-0 left-0 right-0 bg-white dark:bg-slate-900 z-50 flex-row items-center px-4 shadow-sm elevation-4 border-b border-slate-200 dark:border-slate-800"
+                style={{ paddingTop: Math.max(insets.top, 16), paddingBottom: 16 }}
+            >
+                <TouchableOpacity onPress={() => setSelectedChats([])} className="mr-6">
+                    <Ionicons name="arrow-back" size={26} color="#54656F" />
+                </TouchableOpacity>
+                <Text className="text-xl font-semibold text-slate-800 dark:text-white flex-1">
+                    {selectedChats.length}
+                </Text>
+                
+                <View className="flex-row items-center gap-6">
+                    <TouchableOpacity>
+                        <Ionicons name="pin" size={24} color="#54656F" />
+                    </TouchableOpacity>
+                    <TouchableOpacity>
+                        <Ionicons name="trash" size={24} color="#54656F" />
+                    </TouchableOpacity>
+                    <TouchableOpacity>
+                        <Ionicons name="volume-mute" size={24} color="#54656F" />
+                    </TouchableOpacity>
+                    <TouchableOpacity>
+                        <MaterialIcons name="archive" size={24} color="#54656F" />
+                    </TouchableOpacity>
+                    <TouchableOpacity>
+                        <MaterialIcons name="more-vert" size={26} color="#54656F" />
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    };
+
     return (
         <View className="flex-1 bg-white dark:bg-slate-950">
-            <StatusBar barStyle="dark-content" />
+            <StatusBar barStyle={isSelectionMode ? "dark-content" : "dark-content"} />
+            
+            <SelectionActionBar />
             
             {loading && leads.length === 0 ? (
                 <View className="flex-1 justify-center items-center bg-white dark:bg-slate-950">
@@ -383,14 +450,16 @@ export default function ConversationsScreen() {
             )}
 
             {/* Floating Action Button */}
-            <TouchableOpacity 
-                className="absolute right-5 bg-[#25D366] w-14 h-14 rounded-2xl items-center justify-center shadow-md shadow-emerald-600/30 elevation-4"
-                style={{ bottom: 20 }}
-                onPress={() => router.push('/contacts')}
-                activeOpacity={0.8}
-            >
-                <MaterialIcons name="chat" size={24} color="white" />
-            </TouchableOpacity>
+            {!isSelectionMode && (
+                <TouchableOpacity 
+                    className="absolute right-5 bg-[#25D366] w-14 h-14 rounded-2xl items-center justify-center shadow-md shadow-emerald-600/30 elevation-4"
+                    style={{ bottom: 20 }}
+                    onPress={() => router.push('/contacts')}
+                    activeOpacity={0.8}
+                >
+                    <MaterialIcons name="chat" size={24} color="white" />
+                </TouchableOpacity>
+            )}
         </View>
     );
 }

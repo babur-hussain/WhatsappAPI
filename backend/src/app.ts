@@ -1,4 +1,5 @@
 import express, { Application, Request, Response, NextFunction } from 'express';
+import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.config';
@@ -77,6 +78,9 @@ app.get('/api/v1/health', async (req: Request, res: Response) => {
 });
 
 app.use('/api/v1', routes);
+
+// Serve Static Files (e.g. Privacy Policy)
+app.use(express.static(path.join(__dirname, '../public')));
 
 // 404 Handler
 app.use((req: Request, res: Response) => {

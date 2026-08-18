@@ -67,17 +67,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="updates"
-        options={{
-          title: 'Updates',
-          tabBarIcon: ({ focused, color }) => (
-            <View className={`w-16 h-8 rounded-full items-center justify-center ${focused ? 'bg-[#D8FDD2]' : 'bg-transparent'}`}>
-                <Ionicons name={focused ? 'aperture' : 'aperture-outline'} size={24} color={focused ? '#111B21' : '#54656F'} />
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
