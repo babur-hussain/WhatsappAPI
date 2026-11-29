@@ -29,19 +29,15 @@ export const authService = {
         }
 
         // Otherwise, create Factory and User using body parameters and token info
-        const { factoryName, ownerName, phone } = bodyParams || {};
-
-        if (!factoryName || !ownerName) {
-            // Since there's no factory metadata passed, this was likely a standard login attempt 
-            // from the frontend where the Firebase record exists but the DB user doesn't.
-            throw new Error('User account not found. Please register first.');
-        }
-
-        const email = firebaseToken.email || bodyParams.email;
-
+        const email = firebaseToken.email || bodyParams?.email;
         if (!email) {
             throw new Error('Email is missing from Firebase payload');
         }
+
+        const defaultName = (firebaseToken as any).name || email.split('@')[0] || 'User';
+        const factoryName = bodyParams?.factoryName || `${defaultName}'s Factory`;
+        const ownerName = bodyParams?.ownerName || defaultName;
+        const phone = bodyParams?.phone || null;
 
         const factory = await prisma.factory.create({
             data: {

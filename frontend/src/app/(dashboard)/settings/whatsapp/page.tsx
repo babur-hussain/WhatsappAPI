@@ -15,7 +15,7 @@ export default function WhatsAppSettingsPage() {
 
     useEffect(() => {
         // We use the backend API URL for the webhook
-        const baseUrl = process.env.NEXT_PUBLIC_API_URL || window.location.origin;
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'https://whatsappapi.lfvs.in';
         setMetaConfig({
             webhookUrl: `${baseUrl}/api/v1/webhook`, 
             verifyToken: process.env.NEXT_PUBLIC_WHATSAPP_VERIFY_TOKEN || "loomiflow_test_token"
@@ -23,11 +23,18 @@ export default function WhatsAppSettingsPage() {
 
         // Fetch User
         const token = document.cookie.match(/(?:^|;\s*)accessToken=([^;]+)/)?.[1] || "";
-        fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/auth/me`, { headers: { 'Authorization': `Bearer ${token}` } })
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://whatsappapi.lfvs.in';
+        fetch(`${apiBase}/api/v1/auth/me`, { headers: { 'Authorization': `Bearer ${token}` } })
             .then(res => res.json())
             .then(data => {
                 if (data.success && data.data.factory) {
                     setFactory(data.data.factory);
+                    if (data.data.factory.whatsappVerifyToken) {
+                        setMetaConfig(prev => ({
+                            ...prev,
+                            verifyToken: data.data.factory.whatsappVerifyToken
+                        }));
+                    }
                 }
             });
     }, []);
@@ -86,6 +93,9 @@ export default function WhatsAppSettingsPage() {
                                     <Copy className="w-4 h-4" />
                                 </Button>
                             </div>
+                            <p className="text-[11px] text-amber-700 bg-amber-50 rounded px-2.5 py-1.5 border border-amber-200">
+                                ⚠️ <strong>Note:</strong> Never include custom ports like <code className="text-red-600 font-mono">:8000</code> in Meta. Meta requires standard HTTPS (port 443).
+                            </p>
                         </div>
                         <div className="space-y-2">
                             <Label>Verify Token</Label>

@@ -284,7 +284,7 @@ export class ExternalService {
         });
 
         if (factory?.webhookUrl) {
-            this.forwardStatusWebhook(factory.webhookUrl, factory.webhookSecret, {
+            this.forwardWebhook(factory.webhookUrl, factory.webhookSecret, {
                 event: 'message.status',
                 messageId: log.id,
                 metaMessageId,
@@ -297,10 +297,40 @@ export class ExternalService {
     }
 
     /**
-     * Forward a delivery status to the factory's configured webhook URL.
-     * Signed with HMAC-SHA256 using the factory's webhookSecret.
+     * Forward an inbound WhatsApp message from a customer to the factory's configured webhook URL.
      */
-    private async forwardStatusWebhook(
+    async forwardIncomingMessage(
+        factoryId: string,
+        customerPhone: string,
+        customerName: string | undefined,
+        messageText: string,
+        timestamp: Date,
+        mediaInfo?: { mediaType: string | null; mediaUrl: string | null }
+    ): Promise<void> {
+        const factory = await prisma.factory.findUnique({
+            where: { id: factoryId },
+            select: { webhookUrl: true, webhookSecret: true },
+        });
+
+        if (factory?.webhookUrl) {
+            await this.forwardWebhook(factory.webhookUrl, factory.webhookSecret, {
+                event: 'message.incoming',
+                factoryId,
+                from: customerPhone,
+                name: customerName || '',
+                text: messageText,
+                mediaType: mediaInfo?.mediaType || null,
+                mediaUrl: mediaInfo?.mediaUrl || null,
+                timestamp: timestamp.toISOString(),
+            });
+        }
+    }
+
+    /**
+     * Forward an event to the factory's configured webhook URL.
+     * Signed with HMAC-SHA256 using the factory's webhookSecret in x-webhook-signature header.
+     */
+    async forwardWebhook(
         webhookUrl: string,
         webhookSecret: string | null,
         payload: any

@@ -10,6 +10,7 @@ import { decrypt } from '../utils/crypto.util';
 import { pushService } from '../services/push.service';
 import { whatsappService } from '../services/whatsapp.service';
 import { storageService } from '../services/storage.service';
+import { externalService } from '../services/external.service';
 
 /**
  * Fetch the WhatsApp profile picture URL for a given phone number using Meta Cloud API.
@@ -127,12 +128,14 @@ export const receiveWebhook = catchAsync(async (req: Request, res: Response) => 
                 caption = '';
             }
 
+            let mediaUrl: string | null = null;
             if (mediaId && factory.whatsappAccessToken) {
                 try {
                     const accessToken = decrypt(factory.whatsappAccessToken);
                     const { url, mimeType } = await whatsappService.getMediaUrl(mediaId, accessToken);
                     const buffer = await whatsappService.downloadMedia(url, accessToken);
                     const uploadResult = await storageService.uploadBuffer(buffer, mimeType, factory.id, 'media');
+                    mediaUrl = uploadResult.url;
                     messageText = caption ? `[Media: ${mediaType}] ${uploadResult.url}\n${caption}` : `[Media: ${mediaType}] ${uploadResult.url}`;
                 } catch (error) {
                     console.error('Failed to process incoming media:', error);
@@ -151,6 +154,18 @@ export const receiveWebhook = catchAsync(async (req: Request, res: Response) => 
                 messageText,
                 timestamp,
             });
+
+            // Forward incoming message event to outgoing webhook if factory configured one
+            if (factory.webhookUrl) {
+                externalService.forwardIncomingMessage(
+                    factory.id,
+                    customerPhone,
+                    contactName,
+                    messageText,
+                    timestamp,
+                    { mediaType, mediaUrl }
+                ).catch(err => console.error(`[Webhook Forward] Incoming forward failed: ${err.message}`));
+            }
 
             // Fetch and save profile picture asynchronously (non-blocking)
             if (isNewLead && factory.whatsappAccessToken) {
@@ -377,7 +392,10 @@ export const receiveWebhook = catchAsync(async (req: Request, res: Response) => 
                         console.log(`Message ${message.id} status updated to ${newStatus}`);
                     }
                 } else {
-                    console.log(`No message found for wamid: ${whatsappMessageId}`);
+                    console.log(`No internal message found for wamid: ${whatsappMessageId}. Forwarding external status update...`);
+                    const newStatus = status.toUpperCase() as 'DELIVERED' | 'READ' | 'FAILED';
+                    const errorMsg = statusUpdate.errors?.[0]?.message || statusUpdate.errors?.[0]?.title;
+                    await externalService.updateDeliveryStatus(whatsappMessageId, newStatus, errorMsg);
                 }
             } catch (err: any) {
                 console.error(`Error processing status update: ${err.message}`);

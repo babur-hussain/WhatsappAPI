@@ -14,5 +14,9 @@
     "concurrently": "^8.2.2",
     "typescript": "^5.3.3"
   },
-  "packageManager": "pnpm@8.15.0"
+  "packageManager": "pnpm@8.15.0",
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
+  }
 }

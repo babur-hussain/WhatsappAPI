@@ -16,14 +16,17 @@ export class StorageService {
     private region: string;
 
     constructor() {
-        this.bucketName = process.env.AWS_S3_BUCKET || '';
-        this.region = process.env.AWS_REGION || 'us-east-1';
+        this.bucketName = process.env.STORAGE_BUCKET || process.env.AWS_S3_BUCKET || '';
+        this.region = process.env.STORAGE_REGION || process.env.AWS_REGION || 'us-east-1';
+
+        const endpoint = process.env.STORAGE_ENDPOINT; // e.g. Neon Object Storage endpoint
 
         this.s3Client = new S3Client({
             region: this.region,
+            ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
             credentials: {
-                accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-                secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
+                accessKeyId: process.env.STORAGE_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
+                secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || '',
             },
         });
     }
@@ -33,6 +36,12 @@ export class StorageService {
      * Format: https://<bucket>.s3.<region>.amazonaws.com/<key>
      */
     private buildPublicUrl(key: string): string {
+        const endpoint = process.env.STORAGE_ENDPOINT;
+        if (endpoint) {
+            // Neon Object Storage: endpoint + /bucket/key
+            return `${endpoint.replace(/\/$/, '')}/${this.bucketName}/${key}`;
+        }
+        // Default AWS S3 URL
         return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${key}`;
     }
 

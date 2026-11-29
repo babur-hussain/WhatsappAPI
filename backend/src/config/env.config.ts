@@ -20,11 +20,18 @@ const envSchema = z.object({
     RAZORPAY_KEY_SECRET: z.string().optional(),
     CORS_ORIGINS: z.string().default('http://localhost:3000,https://whatsapp-api-frontend-drab.vercel.app'),
     ENCRYPTION_KEY: z.string().length(64, 'Encryption key must be exactly 32 bytes (64 hex characters)'),
-    // AWS S3
+    // Storage (Neon Object Storage or AWS S3)
+    // Neon: set STORAGE_ENDPOINT, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, STORAGE_BUCKET, STORAGE_REGION
+    // AWS S3: set AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_S3_BUCKET
+    STORAGE_ENDPOINT: z.string().url().optional(),
+    STORAGE_ACCESS_KEY_ID: z.string().optional(),
+    STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
+    STORAGE_BUCKET: z.string().optional(),
+    STORAGE_REGION: z.string().optional(),
     AWS_REGION: z.string().default('us-east-1'),
-    AWS_ACCESS_KEY_ID: z.string().min(1, 'AWS_ACCESS_KEY_ID is required'),
-    AWS_SECRET_ACCESS_KEY: z.string().min(1, 'AWS_SECRET_ACCESS_KEY is required'),
-    AWS_S3_BUCKET: z.string().min(1, 'AWS_S3_BUCKET is required'),
+    AWS_ACCESS_KEY_ID: z.string().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().optional(),
+    AWS_S3_BUCKET: z.string().optional(),
 });
 
 const validateEnv = () => {

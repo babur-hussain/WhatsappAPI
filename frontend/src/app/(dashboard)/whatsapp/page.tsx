@@ -4,9 +4,29 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CheckCircle2, XCircle, Loader2, Copy, Check, Wifi, WifiOff, ExternalLink, ShieldCheck } from "lucide-react";
+import { 
+    CheckCircle2, 
+    XCircle, 
+    Loader2, 
+    Copy, 
+    Check, 
+    Wifi, 
+    WifiOff, 
+    ExternalLink, 
+    ShieldCheck, 
+    Radio,
+    AlertTriangle,
+    HelpCircle,
+    ChevronDown,
+    ChevronUp,
+    PlayCircle,
+    Terminal,
+    Sparkles
+} from "lucide-react";
 
-const API_BASE = 'https://whatsappapi.lfvs.in/api/v1/whatsapp';
+const BACKEND_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://whatsappapi.lfvs.in';
+const API_BASE = `${BACKEND_BASE}/api/v1/whatsapp`;
+const WEBHOOK_URL = `${BACKEND_BASE}/api/v1/webhook`;
 
 function getCookie(name: string) {
     if (typeof document === 'undefined') return '';
@@ -27,14 +47,26 @@ export default function WhatsAppPage() {
     const [isVerifying, setIsVerifying] = useState(false);
     const [isConnecting, setIsConnecting] = useState(false);
     const [isDisconnecting, setIsDisconnecting] = useState(false);
+    const [isTestingWebhook, setIsTestingWebhook] = useState(false);
+    const [webhookTestResult, setWebhookTestResult] = useState<{
+        success: boolean;
+        httpStatus?: number;
+        challengeSent?: string;
+        challengeReceived?: string;
+        testedUrl: string;
+        message: string;
+        details?: string;
+    } | null>(null);
+    const [showTroubleshooter, setShowTroubleshooter] = useState(false);
+    const [customTestUrl, setCustomTestUrl] = useState('');
+    const [showCustomTester, setShowCustomTester] = useState(false);
+    const [copiedAll, setCopiedAll] = useState(false);
     const [verifyResult, setVerifyResult] = useState<{ success: boolean; phoneNumber?: string; error?: string } | null>(null);
     const [loading, setLoading] = useState(true);
     const [copied, setCopied] = useState(false);
     const [copiedToken, setCopiedToken] = useState(false);
 
-    const webhookUrl = typeof window !== 'undefined'
-        ? `${window.location.protocol}//${window.location.hostname}:8000/api/v1/webhook`
-        : 'https://whatsappapi.lfvs.in/api/v1/webhook';
+    const webhookUrl = WEBHOOK_URL;
 
     const getHeaders = () => ({
         'Authorization': `Bearer ${getCookie('accessToken')}`,
@@ -138,6 +170,106 @@ export default function WhatsAppPage() {
         setTimeout(() => setCopiedToken(false), 2000);
     };
 
+    const handleCopyAll = () => {
+        const text = `Callback URL: ${webhookUrl}\nVerify Token: ${connectedVerifyToken}`;
+        navigator.clipboard.writeText(text);
+        setCopiedAll(true);
+        setTimeout(() => setCopiedAll(false), 2000);
+    };
+
+    const handleTestWebhook = async (urlToTest?: string) => {
+        const token = connectedVerifyToken;
+        if (!token) return;
+
+        const targetUrl = (urlToTest || customTestUrl || webhookUrl).trim();
+        setIsTestingWebhook(true);
+        setWebhookTestResult(null);
+
+        // Pre-flight check: common error detection
+        if (targetUrl.includes(':8000')) {
+            setWebhookTestResult({
+                success: false,
+                testedUrl: targetUrl,
+                message: '❌ Invalid Port Detected (:8000)',
+                details: 'Port 8000 is blocked on cloud/Vercel hosting and cannot be reached by Meta servers. Meta requires standard HTTPS (port 443). Please remove ":8000" and use the official URL: ' + webhookUrl,
+            });
+            setIsTestingWebhook(false);
+            return;
+        }
+
+        try {
+            const challenge = `meta_challenge_${Date.now()}`;
+            const params = new URLSearchParams({
+                'hub.mode': 'subscribe',
+                'hub.verify_token': token,
+                'hub.challenge': challenge,
+            });
+
+            const fullUrl = `${targetUrl}?${params.toString()}`;
+            let res: Response;
+            let text: string;
+
+            try {
+                res = await fetch(fullUrl, { method: 'GET' });
+                text = await res.text();
+            } catch (err: any) {
+                // If direct fetch to backend failed (e.g. browser CORS or network), try same-origin proxy
+                if (targetUrl === webhookUrl) {
+                    const fallbackUrl = `/api/v1/webhook?${params.toString()}`;
+                    res = await fetch(fallbackUrl, { method: 'GET' });
+                    text = await res.text();
+                } else {
+                    throw err;
+                }
+            }
+
+            if (res.ok && text.trim() === challenge) {
+                setWebhookTestResult({
+                    success: true,
+                    httpStatus: res.status,
+                    challengeSent: challenge,
+                    challengeReceived: text.trim(),
+                    testedUrl: targetUrl,
+                    message: '✅ Webhook Verified Successfully (HTTP 200 OK)',
+                    details: 'The backend responded correctly with the challenge string. Meta will accept this Callback URL and Verify Token! You can now click "Verify and save" in Meta.',
+                });
+            } else if (res.status === 403) {
+                setWebhookTestResult({
+                    success: false,
+                    httpStatus: 403,
+                    testedUrl: targetUrl,
+                    message: '❌ Verify Token Mismatch (HTTP 403 Forbidden)',
+                    details: `The server rejected the token. Make sure the token entered in Meta matches your factory token: "${token}".`,
+                });
+            } else if (res.status === 404) {
+                setWebhookTestResult({
+                    success: false,
+                    httpStatus: 404,
+                    testedUrl: targetUrl,
+                    message: '❌ Endpoint Not Found (HTTP 404)',
+                    details: 'The endpoint does not exist at this URL. Make sure the path ends with "/api/v1/webhook".',
+                });
+            } else {
+                setWebhookTestResult({
+                    success: false,
+                    httpStatus: res.status,
+                    testedUrl: targetUrl,
+                    message: `❌ Unexpected Response: HTTP ${res.status}`,
+                    details: `Server returned: ${text.substring(0, 150)}`,
+                });
+            }
+        } catch (e: any) {
+            setWebhookTestResult({
+                success: false,
+                testedUrl: targetUrl,
+                message: '❌ Network / Connection Failed',
+                details: 'Unable to reach the server. If you included a custom port like :8000 or an invalid domain, Meta will also fail with "The callback URL or verify token couldn\'t be validated". Use ' + webhookUrl,
+            });
+        } finally {
+            setIsTestingWebhook(false);
+        }
+    };
+
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
@@ -206,7 +338,8 @@ export default function WhatsAppPage() {
 
                     {/* Show connected credentials */}
                     {isConnected && (
-                        <div className="mt-6 pt-4 border-t border-green-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <>
+                            <div className="mt-6 pt-4 border-t border-green-200 grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <label className="text-xs font-medium text-gray-500 uppercase tracking-wider">Phone Number ID</label>
                                 <p className="font-mono text-sm text-gray-800 bg-white/60 rounded px-3 py-2 border border-green-100">{connectedPhoneNumberId || '—'}</p>
@@ -237,6 +370,197 @@ export default function WhatsAppPage() {
                                 <p className="text-xs text-gray-400">Use this token in Meta&apos;s webhook verification field.</p>
                             </div>
                         </div>
+
+                        {/* Dedicated Webhook Verification & Troubleshooting Section */}
+                        <div className="mt-6 pt-5 border-t border-green-200/80 space-y-4">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white/70 rounded-xl p-4 border border-green-200 shadow-sm">
+                                <div>
+                                    <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                        <ShieldCheck className="w-4 h-4 text-green-600" />
+                                        Meta Webhook Validation
+                                    </h4>
+                                    <p className="text-xs text-gray-500 mt-0.5">
+                                        Test and confirm your Callback URL and Verify Token will be accepted by Meta Developers.
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                    <Button
+                                        size="sm"
+                                        onClick={() => handleTestWebhook(webhookUrl)}
+                                        disabled={isTestingWebhook || !connectedVerifyToken}
+                                        className="bg-green-600 hover:bg-green-700 text-white shadow-sm flex items-center gap-1.5 flex-1 sm:flex-none justify-center"
+                                    >
+                                        {isTestingWebhook ? (
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                            <PlayCircle className="w-3.5 h-3.5" />
+                                        )}
+                                        Test Webhook Validation
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setShowTroubleshooter(!showTroubleshooter)}
+                                        className={`flex items-center gap-1.5 flex-1 sm:flex-none justify-center border-amber-300 text-amber-900 hover:bg-amber-100 ${showTroubleshooter ? 'bg-amber-100' : 'bg-amber-50'}`}
+                                    >
+                                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                                        Fix Meta Error
+                                        {showTroubleshooter ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                    </Button>
+                                </div>
+                            </div>
+
+                            {/* Live Test Result Banner */}
+                            {webhookTestResult && (
+                                <div className={`p-4 rounded-xl border transition-all animate-in fade-in duration-200 ${webhookTestResult.success ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-rose-50 border-rose-300 text-rose-950'}`}>
+                                    <div className="flex items-start gap-3">
+                                        {webhookTestResult.success ? (
+                                            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                                        ) : (
+                                            <XCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
+                                        )}
+                                        <div className="space-y-1.5 flex-1 text-sm">
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-semibold">{webhookTestResult.message}</span>
+                                                {webhookTestResult.httpStatus && (
+                                                    <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-medium ${webhookTestResult.success ? 'bg-emerald-200 text-emerald-800' : 'bg-rose-200 text-rose-800'}`}>
+                                                        HTTP {webhookTestResult.httpStatus}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {webhookTestResult.details && (
+                                                <p className="text-xs text-gray-700 leading-relaxed">
+                                                    {webhookTestResult.details}
+                                                </p>
+                                            )}
+                                            <div className="text-[11px] font-mono text-gray-500 pt-1.5 border-t border-black/5 flex flex-wrap gap-x-4">
+                                                <span>Tested: <span className="font-semibold text-gray-700">{webhookTestResult.testedUrl}</span></span>
+                                                {webhookTestResult.challengeSent && (
+                                                    <span>Challenge Match: <span className="text-emerald-700 font-semibold">100% Valid</span></span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Dedicated Troubleshooter Guide for Meta Error */}
+                            {showTroubleshooter && (
+                                <div className="p-5 rounded-xl border border-amber-300 bg-amber-50/80 text-amber-950 space-y-4 animate-in fade-in duration-200">
+                                    <div className="flex items-start gap-3">
+                                        <div className="p-2 bg-amber-100 rounded-lg text-amber-700">
+                                            <HelpCircle className="w-5 h-5" />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h5 className="font-semibold text-sm text-gray-900">
+                                                Fix: &ldquo;The callback URL or verify token couldn&apos;t be validated. Please verify the provided information or try again later.&rdquo;
+                                            </h5>
+                                            <p className="text-xs text-gray-600 mt-1">
+                                                Meta displays this error when its verification request times out or receives a rejected response. Follow these 3 steps to fix it immediately:
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                                        <div className="p-3 bg-white rounded-lg border border-amber-200 shadow-sm space-y-1.5">
+                                            <div className="font-bold text-red-600 flex items-center gap-1.5">
+                                                <XCircle className="w-3.5 h-3.5" /> 1. Remove &ldquo;:8000&rdquo; Port
+                                            </div>
+                                            <p className="text-gray-600">
+                                                Never enter <code className="bg-red-50 text-red-700 font-mono px-1 py-0.5 rounded border border-red-200">:8000</code> in Meta. Cloud hosts block port 8000, causing Meta to timeout. Meta requires HTTPS port 443.
+                                            </p>
+                                        </div>
+
+                                        <div className="p-3 bg-white rounded-lg border border-amber-200 shadow-sm space-y-1.5">
+                                            <div className="font-bold text-blue-600 flex items-center gap-1.5">
+                                                <CheckCircle2 className="w-3.5 h-3.5" /> 2. Use Correct API URL
+                                            </div>
+                                            <p className="text-gray-600">
+                                                Paste this exact Backend Callback URL into Meta:
+                                                <span className="block font-mono text-[11px] font-semibold text-gray-800 mt-1 bg-gray-50 p-1 rounded border border-gray-200 select-all break-all">{webhookUrl}</span>
+                                            </p>
+                                        </div>
+
+                                        <div className="p-3 bg-white rounded-lg border border-amber-200 shadow-sm space-y-1.5">
+                                            <div className="font-bold text-emerald-600 flex items-center gap-1.5">
+                                                <CheckCircle2 className="w-3.5 h-3.5" /> 3. Exact Verify Token
+                                            </div>
+                                            <p className="text-gray-600">
+                                                Paste this exact token into Meta&apos;s &ldquo;Verify token&rdquo; field:
+                                                <span className="block font-mono text-[11px] font-semibold text-gray-800 mt-1 bg-gray-50 p-1 rounded border border-gray-200 select-all break-all">{connectedVerifyToken}</span>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Action Buttons inside troubleshooter */}
+                                    <div className="pt-2 flex flex-wrap gap-2 items-center justify-between border-t border-amber-200">
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={handleCopyWebhook}
+                                                className="bg-white hover:bg-gray-50 text-xs border-gray-300"
+                                            >
+                                                {copied ? <Check className="w-3.5 h-3.5 text-green-600 mr-1.5" /> : <Copy className="w-3.5 h-3.5 mr-1.5" />}
+                                                Copy Callback URL
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={handleCopyVerifyToken}
+                                                className="bg-white hover:bg-gray-50 text-xs border-gray-300"
+                                            >
+                                                {copiedToken ? <Check className="w-3.5 h-3.5 text-green-600 mr-1.5" /> : <Copy className="w-3.5 h-3.5 mr-1.5" />}
+                                                Copy Verify Token
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={handleCopyAll}
+                                                className="bg-white hover:bg-gray-50 text-xs border-gray-300"
+                                            >
+                                                {copiedAll ? <Check className="w-3.5 h-3.5 text-green-600 mr-1.5" /> : <Copy className="w-3.5 h-3.5 mr-1.5" />}
+                                                Copy Both
+                                            </Button>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowCustomTester(!showCustomTester)}
+                                            className="text-xs text-blue-700 hover:text-blue-900 font-medium underline flex items-center gap-1"
+                                        >
+                                            <Terminal className="w-3 h-3" />
+                                            {showCustomTester ? 'Hide URL Diagnostics' : 'Diagnose Any URL / Custom Port'}
+                                        </button>
+                                    </div>
+
+                                    {/* Custom URL Tester */}
+                                    {showCustomTester && (
+                                        <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2 animate-in fade-in">
+                                            <label className="text-xs font-medium text-gray-700">Test Any Webhook URL (e.g. check why your previous URL failed):</label>
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="e.g. https://whatsapp-api-frontend-drab.vercel.app:8000/api/v1/webhook"
+                                                    value={customTestUrl}
+                                                    onChange={(e) => setCustomTestUrl(e.target.value)}
+                                                    className="font-mono text-xs flex-1"
+                                                />
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => handleTestWebhook(customTestUrl)}
+                                                    disabled={isTestingWebhook || !customTestUrl.trim()}
+                                                    className="bg-gray-800 hover:bg-gray-900 text-white text-xs"
+                                                >
+                                                    {isTestingWebhook ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+                                                    Diagnose
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                        </>
                     )}
                 </CardContent>
             </Card>
@@ -365,6 +689,9 @@ export default function WhatsAppPage() {
                                         {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
                                     </Button>
                                 </div>
+                                <p className="text-[11px] text-amber-700 bg-amber-50 rounded px-2.5 py-1.5 border border-amber-200">
+                                    ⚠️ <strong>Important:</strong> Do not add custom ports like <code className="text-red-600 font-mono font-semibold">:8000</code> in Meta. Meta requires standard HTTPS (port 443).
+                                </p>
                             </div>
 
                             <div className="mt-2 space-y-2">
