@@ -227,6 +227,33 @@ export class TemplateService {
     }
 
     /**
+     * Inspect Meta access token to auto-discover the actual WABA ID from granular scopes.
+     * Prevents failures when a user inputs a Phone Number ID instead of a WABA ID.
+     */
+    private async discoverRealWABAId(accessToken: string): Promise<string | null> {
+        try {
+            const debugRes = await fetch(
+                `https://graph.facebook.com/${this.API_VERSION}/debug_token?input_token=${accessToken}`,
+                { headers: { Authorization: `Bearer ${accessToken}` } }
+            );
+            const debugData = await debugRes.json();
+            const granular = debugData?.data?.granular_scopes || [];
+            for (const item of granular) {
+                if (
+                    (item.scope === 'whatsapp_business_management' || item.scope === 'whatsapp_business_messaging') &&
+                    item.target_ids &&
+                    item.target_ids.length > 0
+                ) {
+                    return item.target_ids[0];
+                }
+            }
+        } catch (e) {
+            logger.warn(`Could not discover WABA ID from debug_token: ${(e as Error).message}`);
+        }
+        return null;
+    }
+
+    /**
      * Ensure all components with variables (BODY, HEADER, BUTTONS) contain valid Meta examples.
      * Meta rejects template creation if variables exist without example values.
      */
@@ -289,6 +316,28 @@ export class TemplateService {
 
         if (!response.ok) {
             const errBody = await response.text();
+            if (errBody.includes('Unsupported') || errBody.includes('does not exist')) {
+                const discovered = await this.discoverRealWABAId(accessToken);
+                if (discovered && discovered !== wabaId) {
+                    logger.info(`Auto-correcting WABA ID in getTemplates from ${wabaId} to ${discovered}...`);
+                    await prisma.factory.update({
+                        where: { id: factoryId },
+                        data: { whatsappBusinessAccountId: discovered },
+                    }).catch(() => {});
+
+                    const retryUrl = `https://graph.facebook.com/${this.API_VERSION}/${discovered}/message_templates?${params.toString()}`;
+                    const retryRes = await fetch(retryUrl, {
+                        headers: { 'Authorization': `Bearer ${accessToken}` },
+                    });
+                    if (retryRes.ok) {
+                        const retryData = await retryRes.json();
+                        return {
+                            templates: retryData.data || [],
+                            paging: retryData.paging || null,
+                        };
+                    }
+                }
+            }
             throw new Error(`Failed to fetch templates: ${response.statusText} - ${errBody}`);
         }
 
@@ -354,6 +403,35 @@ export class TemplateService {
         if (!response.ok) {
             const rawText = await response.text();
             logger.error(`[META_RAW_ERROR] ${response.status} ${response.statusText} - ${rawText}`);
+
+            // Auto-heal if the user configured a Phone Number ID instead of a WABA ID
+            if (rawText.includes('Unsupported') || rawText.includes('does not exist') || rawText.includes('cannot be loaded')) {
+                const discovered = await this.discoverRealWABAId(accessToken);
+                if (discovered && discovered !== wabaId) {
+                    logger.info(`Auto-correcting WABA ID from ${wabaId} to ${discovered}...`);
+                    await prisma.factory.update({
+                        where: { id: factoryId },
+                        data: { whatsappBusinessAccountId: discovered },
+                    }).catch(() => {});
+
+                    const retryUrl = `https://graph.facebook.com/${this.API_VERSION}/${discovered}/message_templates`;
+                    const retryRes = await fetch(retryUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${accessToken}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(payload),
+                    });
+
+                    if (retryRes.ok) {
+                        return retryRes.json();
+                    } else {
+                        const retryText = await retryRes.text();
+                        logger.error(`[META_RETRY_ERROR] ${retryRes.status} - ${retryText}`);
+                    }
+                }
+            }
 
             let errBody: any = {};
             try {
