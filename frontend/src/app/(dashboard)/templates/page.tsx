@@ -466,14 +466,14 @@ export default function TemplatesPage() {
         setFormBody(formBody + `{{${nextVar}}}`);
     };
 
-    const myTemplates = templates.filter(t => !t.isDefault);
+    const myTemplates = templates.filter(t => !t.isDefault || t.name.startsWith('th_'));
     const myTemplateCount = myTemplates.length;
 
     const filtered = templates.filter(t => {
-        // When not showing library, hide default templates
-        if (!showLibrary && t.isDefault) return false;
-        // When showing library, hide non-default (my) templates
-        if (showLibrary && !t.isDefault) return false;
+        // TurfHub pre-approved templates are always visible under My Templates
+        if (!showLibrary && t.isDefault && !t.name.startsWith('th_')) return false;
+        // When showing library, hide non-default templates
+        if (showLibrary && !t.isDefault && !t.name.startsWith('th_')) return false;
         if (searchQ && !t.name.toLowerCase().includes(searchQ.toLowerCase())) return false;
         if (t.isDefault && filterCat && t.category !== filterCat) return false;
         if (t.isDefault && filterStatus && t.status !== filterStatus) return false;
