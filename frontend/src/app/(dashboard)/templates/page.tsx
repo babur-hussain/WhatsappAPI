@@ -177,6 +177,8 @@ export default function TemplatesPage() {
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
     const [saving, setSaving] = useState(false);
+    const [submittingToMeta, setSubmittingToMeta] = useState(false);
+    const [syncingAllTurf, setSyncingAllTurf] = useState(false);
 
     // Create form state
     const [formName, setFormName] = useState('');
@@ -314,6 +316,79 @@ export default function TemplatesPage() {
             if (res.ok) { setSuccess('Template deleted'); fetchTemplates(); }
             else { const d = await res.json(); setError(d.error?.message || 'Failed to delete'); }
         } catch { setError('Failed to delete'); }
+    };
+
+    const handleSubmitToMeta = async (tpl: Template) => {
+        setSubmittingToMeta(true);
+        setError('');
+        setSuccess('');
+        try {
+            const res = await fetch(API, {
+                method: 'POST',
+                headers: await getAuthHeaders(),
+                body: JSON.stringify({
+                    name: tpl.name,
+                    category: tpl.category,
+                    language: tpl.language || 'en',
+                    components: tpl.components,
+                }),
+            });
+            const data = await res.json();
+            if (res.ok) {
+                setSuccess(`Template "${tpl.name}" submitted to Meta! Status is now PENDING review.`);
+                fetchTemplates(true);
+            } else {
+                setError(data.error?.message || 'Meta submission failed. Please verify your WhatsApp Business Account is connected in LoomiFlow.');
+            }
+        } catch (err: any) {
+            setError(err.message || 'Failed to submit template to Meta.');
+        } finally {
+            setSubmittingToMeta(false);
+        }
+    };
+
+    const handleSyncAllTurfHubToMeta = async () => {
+        setSyncingAllTurf(true);
+        setError('');
+        setSuccess('');
+        const turfTemplates = templates.filter(t => t.name.startsWith('th_'));
+        let successCount = 0;
+        let failCount = 0;
+        let lastErr = '';
+
+        for (const tpl of turfTemplates) {
+            try {
+                const res = await fetch(API, {
+                    method: 'POST',
+                    headers: await getAuthHeaders(),
+                    body: JSON.stringify({
+                        name: tpl.name,
+                        category: tpl.category,
+                        language: tpl.language || 'en',
+                        components: tpl.components,
+                    }),
+                });
+                const d = await res.json();
+                if (res.ok) {
+                    successCount++;
+                } else {
+                    failCount++;
+                    lastErr = d.error?.message || d.message || 'Meta submission error';
+                }
+            } catch (e: any) {
+                failCount++;
+                lastErr = e.message;
+            }
+        }
+
+        if (successCount > 0) {
+            setSuccess(`Successfully submitted ${successCount} TurfHub templates to Meta for approval!`);
+            fetchTemplates(true);
+        }
+        if (failCount > 0) {
+            setError(`Failed to submit ${failCount} templates to Meta: ${lastErr}. Ensure WhatsApp Business Account is connected.`);
+        }
+        setSyncingAllTurf(false);
     };
 
     // Helper: extract variable placeholders like {{1}}, {{2}} from text
@@ -671,19 +746,28 @@ export default function TemplatesPage() {
                             </>
                         )}
                         {selected.isDefault ? (
-                            <button onClick={() => {
-                                resetForm();
-                                setFormName(selected.name + '_custom');
-                                setFormCategory(selected.category);
-                                setFormBody(getComponentText(selected.components, 'BODY'));
-                                setFormFooter(getComponentText(selected.components, 'FOOTER'));
-                                setFormHeaderType(getHeaderFormat(selected.components));
-                                setFormHeaderText(getComponentText(selected.components, 'HEADER'));
-                                setFormButtons(getButtons(selected.components));
-                                setView('create');
-                            }} className="flex items-center gap-1.5 px-4 py-2 bg-violet-50 text-violet-700 border border-violet-200 rounded-xl text-sm font-semibold hover:bg-violet-100 transition">
-                                <Copy className="w-4 h-4" /> Use as Base
-                            </button>
+                            <>
+                                <button
+                                    onClick={() => handleSubmitToMeta(selected)}
+                                    disabled={submittingToMeta}
+                                    className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-semibold hover:bg-emerald-700 transition disabled:opacity-50"
+                                >
+                                    <Zap className="w-4 h-4" /> {submittingToMeta ? 'Submitting to Meta...' : 'Submit to Meta for Approval'}
+                                </button>
+                                <button onClick={() => {
+                                    resetForm();
+                                    setFormName(selected.name + '_custom');
+                                    setFormCategory(selected.category);
+                                    setFormBody(getComponentText(selected.components, 'BODY'));
+                                    setFormFooter(getComponentText(selected.components, 'FOOTER'));
+                                    setFormHeaderType(getHeaderFormat(selected.components));
+                                    setFormHeaderText(getComponentText(selected.components, 'HEADER'));
+                                    setFormButtons(getButtons(selected.components));
+                                    setView('create');
+                                }} className="flex items-center gap-1.5 px-4 py-2 bg-violet-50 text-violet-700 border border-violet-200 rounded-xl text-sm font-semibold hover:bg-violet-100 transition">
+                                    <Copy className="w-4 h-4" /> Use as Base
+                                </button>
+                            </>
                         ) : (
                             <>
                                 <button onClick={() => openEdit(selected)} className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-200 transition">
@@ -899,10 +983,20 @@ export default function TemplatesPage() {
                         <span className="ml-2 text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">{showLibrary ? templates.filter(t => t.isDefault).length : myTemplateCount} templates</span>
                     </p>
                 </div>
-                <button onClick={() => { resetForm(); setView('create'); }}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition shadow-lg shadow-indigo-200">
-                    <Plus className="w-5 h-5" /> New Template
-                </button>
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={handleSyncAllTurfHubToMeta}
+                        disabled={syncingAllTurf}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition shadow-md shadow-emerald-200 text-sm disabled:opacity-50"
+                    >
+                        <Zap className={`w-4 h-4 ${syncingAllTurf ? 'animate-spin' : ''}`} />
+                        {syncingAllTurf ? 'Submitting to Meta...' : 'Sync All 6 TurfHub Templates to Meta'}
+                    </button>
+                    <button onClick={() => { resetForm(); setView('create'); }}
+                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition shadow-lg shadow-indigo-200">
+                        <Plus className="w-5 h-5" /> New Template
+                    </button>
+                </div>
             </div>
 
             {/* Alerts */}

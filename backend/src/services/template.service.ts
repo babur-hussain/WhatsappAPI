@@ -226,6 +226,42 @@ export class TemplateService {
         return result;
     }
 
+    /**
+     * Ensure all components with variables (BODY, HEADER, BUTTONS) contain valid Meta examples.
+     * Meta rejects template creation if variables exist without example values.
+     */
+    private ensureAllExamples(components: TemplateComponent[]): TemplateComponent[] {
+        return components.map((comp) => {
+            const updated: any = { ...comp };
+            if (comp.type === 'BODY' && comp.text) {
+                const matches = comp.text.match(/\{\{\d+\}\}/g);
+                if (matches && matches.length > 0 && !comp.example?.body_text) {
+                    const uniqueIndices = Array.from(new Set(matches.map(m => parseInt(m.replace(/\D/g, ''))))).sort((a, b) => a - b);
+                    const sampleValues = uniqueIndices.map(i => `Sample_${i}`);
+                    updated.example = {
+                        body_text: [sampleValues],
+                    };
+                }
+            } else if (comp.type === 'HEADER' && comp.format === 'TEXT' && comp.text) {
+                const matches = comp.text.match(/\{\{\d+\}\}/g);
+                if (matches && matches.length > 0 && !comp.example?.header_text) {
+                    updated.example = {
+                        header_text: matches.map((_, i) => `Header_${i + 1}`),
+                    };
+                }
+            } else if (comp.type === 'BUTTONS' && comp.buttons) {
+                updated.buttons = comp.buttons.map(btn => {
+                    const b: any = { ...btn };
+                    if (b.type === 'URL' && b.url && b.url.includes('{{') && !b.example) {
+                        b.example = [b.url.replace(/\{\{\d+\}\}/g, 'sample_id')];
+                    }
+                    return b;
+                });
+            }
+            return updated;
+        });
+    }
+
     // ─── List Templates ─────────────────────────────────────────────────────
 
     public async getTemplates(factoryId: string, filters?: {
@@ -288,7 +324,8 @@ export class TemplateService {
         const { wabaId, accessToken } = await this.getFactoryWABA(factoryId);
 
         // Upload sample media for any media headers (IMAGE/VIDEO/DOCUMENT) to get valid handles
-        const processedComponents = await this.ensureHeaderExamplesAsync(data.components, accessToken);
+        const withHeaderHandles = await this.ensureHeaderExamplesAsync(data.components, accessToken);
+        const processedComponents = this.ensureAllExamples(withHeaderHandles);
 
         const payload: any = {
             name: data.name,
