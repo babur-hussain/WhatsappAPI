@@ -4,52 +4,73 @@
 # LoomiFlow EC2 Deployment Script
 # ==============================================================================
 # Usage: ./deploy.sh
-# 
-# Prerequisites: 
-# 1. Ensure you have an EC2 instance running Ubuntu/Linux with Docker installed.
-# 2. Update the variables below or create a `.env.deploy` file.
-# 3. Ensure your SSH key is added (`ssh-add`) or specify it below.
+#
+# Prerequisites:
+#   1. EC2 instance running at the host below with Docker installed.
+#   2. SSH key in this directory (or set EC2_KEY_PATH).
+#   3. Override any variable by creating a .env.deploy file next to this script.
 # ==============================================================================
 
 set -e
 
-# --- Configuration ---
-# Load from .env.deploy if it exists, otherwise use defaults below
-if [ -f .env.deploy ]; then
-  source .env.deploy
+# --- Load overrides ---
+if [ -f "$(dirname "$0")/.env.deploy" ]; then
+  source "$(dirname "$0")/.env.deploy"
 fi
 
-# Set your EC2 settings here (override via .env.deploy)
-EC2_HOST="${EC2_HOST:-16.170.213.68}"
-EC2_USER="${EC2_USER:-ubuntu}"
-EC2_KEY_PATH="${EC2_KEY_PATH:-Key.pem}"
+# --- Defaults (overridden by .env.deploy) ---
+EC2_HOST="${EC2_HOST:-16.176.133.150}"
+EC2_USER="${EC2_USER:-ec2-user}"
+EC2_KEY_PATH="${EC2_KEY_PATH:-loomiflow.pem}"
 REMOTE_DIR="${REMOTE_DIR:-~/loomiflow}"
 
+# Resolve key path relative to this script's directory
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+KEY="${SCRIPT_DIR}/${EC2_KEY_PATH}"
+
 echo "🚀 Starting LoomiFlow Deployment to EC2 ($EC2_HOST)..."
+echo "   User : $EC2_USER"
+echo "   Key  : $KEY"
+echo "   Dir  : $REMOTE_DIR"
 
-# 1. Sync files to EC2 
+# 1. Sync project files (exclude heavy/secret files)
+echo ""
 echo "📦 Syncing project files to EC2..."
-rsync -avz --exclude 'node_modules' --exclude '.git' --exclude 'dist' --exclude '.next' -e "ssh -i $EC2_KEY_PATH -o StrictHostKeyChecking=no" ../ $EC2_USER@$EC2_HOST:$REMOTE_DIR/
+rsync -avz \
+  --exclude 'node_modules' \
+  --exclude '.git' \
+  --exclude 'dist' \
+  --exclude '.next' \
+  --exclude '*.pem' \
+  --exclude '.env.deploy' \
+  -e "ssh -i $KEY -o StrictHostKeyChecking=no" \
+  "$SCRIPT_DIR/../" \
+  "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
 
-# 2. Execute Deployment Commands on EC2
-echo "⚙️ Building and restarting Docker containers on EC2..."
-ssh -i $EC2_KEY_PATH -o StrictHostKeyChecking=no $EC2_USER@$EC2_HOST << 'EOF'
-  mkdir -p ~/loomiflow
-  cd ~/loomiflow || exit 1
-  
-  echo "Pulling latest base images..."
-  sudo docker compose -f docker-compose.prod.yml pull
-  
-  echo "Rebuilding backend image and starting services..."
-  sudo docker compose -f docker-compose.prod.yml up -d --build backend
-  
-  echo "Applying database schema changes..."
-  sudo docker compose -f docker-compose.prod.yml exec backend npx prisma@5 db push --accept-data-loss
-  
-  echo "Cleaning up dangling images..."
-  sudo docker image prune -f
-  
-  echo "✅ Deployment successful! Backend is running."
+# 2. Build and restart backend on EC2
+echo ""
+echo "⚙️  Building and restarting Docker containers on EC2..."
+ssh -i "$KEY" -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" bash << EOF
+  set -e
+  cd $REMOTE_DIR
+
+  echo "→ Rebuilding backend image..."
+  docker-compose -f docker-compose.prod.yml build backend
+
+  echo "→ Restarting backend container..."
+  docker-compose -f docker-compose.prod.yml up -d --force-recreate backend
+
+  echo "→ Waiting for backend to start..."
+  sleep 8
+
+  echo "→ Health check..."
+  curl -sf http://localhost:8000/api/v1/health && echo "" || echo "⚠️  Health check failed — check logs: docker logs loomiflow-backend"
+
+  echo "→ Cleaning up dangling images..."
+  docker image prune -f
+
+  echo "✅ Deployment complete!"
 EOF
 
-echo "🎉 All Done! Backend pushed to EC2 successfully."
+echo ""
+echo "🎉 Done! Backend is live at https://whatsappapi.lfvs.in"

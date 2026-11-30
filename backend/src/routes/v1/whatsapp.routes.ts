@@ -3,7 +3,6 @@ import { protect } from '../../middlewares/firebase-auth.middleware';
 import * as whatsappController from '../../controllers/whatsapp.controller';
 import prisma from '../../config/database';
 import { decrypt } from '../../utils/crypto.util';
-import { templateService } from '../../services/template.service';
 
 const router = Router();
 
@@ -32,29 +31,12 @@ router.get('/diagnose', async (req: any, res: Response) => {
         results.configuredWabaId = factory.whatsappBusinessAccountId;
         results.configuredPhoneId = factory.whatsappPhoneNumberId;
 
-        // Auto-discover true WABA ID
-        const discoveredWaba = await templateService.discoverRealWABAId(
-            accessToken,
-            factory.whatsappPhoneNumberId,
-            factory.whatsappBusinessAccountId
-        );
-        results.discoveredWabaId = discoveredWaba;
-
-        if (discoveredWaba && discoveredWaba !== factory.whatsappBusinessAccountId) {
-            results.autoUpdated = true;
-            await prisma.factory.update({
-                where: { id: factory.id },
-                data: { whatsappBusinessAccountId: discoveredWaba },
-            });
-            results.newConfiguredWabaId = discoveredWaba;
-        }
-
         // debug_token
         const debugRes = await fetch(`https://graph.facebook.com/v21.0/debug_token?input_token=${accessToken}`, { headers: { Authorization: `Bearer ${accessToken}` } });
         results.tests.debug_token = { httpStatus: debugRes.status, response: await debugRes.json() };
 
-        // Test templates endpoint with effective WABA ID
-        const targetWaba = discoveredWaba || factory.whatsappBusinessAccountId;
+        // Test templates endpoint with configured WABA ID
+        const targetWaba = factory.whatsappBusinessAccountId;
         if (targetWaba) {
             const tplRes = await fetch(`https://graph.facebook.com/v21.0/${targetWaba}/message_templates?limit=5`, {
                 headers: { Authorization: `Bearer ${accessToken}` },
@@ -97,7 +79,6 @@ router.post('/verify', whatsappController.verifyWhatsApp);
 router.put('/connect', whatsappController.connectWhatsApp);
 router.get('/status', whatsappController.getWhatsAppStatus);
 router.post('/disconnect', whatsappController.disconnectWhatsApp);
-router.post('/detect-waba', whatsappController.autoDetectWaba);
 router.patch('/waba', whatsappController.updateWabaId);
 
 export default router;

@@ -5,8 +5,7 @@ import Link from 'next/link';
 import {
     Plus, FileText, Search, RefreshCw, X, Users, CheckCircle2, XCircle,
     Clock, Send, Trash2, Edit3, Eye, Copy, ChevronDown, ChevronRight, AlertTriangle,
-    MessageSquare, Image, Video, File, Phone, ExternalLink, Zap, Layers, Tag,
-    Loader2, Sparkles
+    MessageSquare, Image, Video, File, Phone, ExternalLink, Zap, Layers, Tag
 } from 'lucide-react';
 import { META_DEFAULT_TEMPLATES, TEMPLATE_GROUPS, type MetaTemplate } from '@/lib/metaTemplateLibrary';
 import { auth } from '@/lib/firebase';
@@ -182,7 +181,6 @@ export default function TemplatesPage() {
     const [saving, setSaving] = useState(false);
     const [submittingToMeta, setSubmittingToMeta] = useState(false);
     const [syncingAllTurf, setSyncingAllTurf] = useState(false);
-    const [isFixingWaba, setIsFixingWaba] = useState(false);
 
     // Create form state
     const [formName, setFormName] = useState('');
@@ -322,49 +320,7 @@ export default function TemplatesPage() {
         } catch { setError('Failed to delete'); }
     };
 
-    const tryAutoFixWaba = async (): Promise<boolean> => {
-        setIsFixingWaba(true);
-        try {
-            const res = await fetch(`${API_BASE}/api/v1/whatsapp/detect-waba`, {
-                method: 'POST',
-                headers: await getAuthHeaders(),
-            });
-            const data = await res.json();
-            if (res.ok && data.data?.discoveredWabaId) {
-                return true;
-            }
-        } catch (e) {
-            console.error('Auto fix WABA error:', e);
-        } finally {
-            setIsFixingWaba(false);
-        }
-        return false;
-    };
-
-    const handleAutoFixWabaAndSync = async () => {
-        setIsFixingWaba(true);
-        setError('');
-        setSuccess('Auto-detecting WhatsApp Business Account ID from Meta...');
-        try {
-            const res = await fetch(`${API_BASE}/api/v1/whatsapp/detect-waba`, {
-                method: 'POST',
-                headers: await getAuthHeaders(),
-            });
-            const data = await res.json();
-            if (res.ok && data.data?.discoveredWabaId) {
-                setSuccess(`Detected real WABA ID: ${data.data.discoveredWabaId}. Now syncing TurfHub templates to Meta...`);
-                await handleSyncAllTurfHubToMeta(true);
-            } else {
-                setError(data.error?.message || 'Could not auto-detect WABA ID. Please open the WhatsApp Connection page and enter your 15-digit WABA ID.');
-            }
-        } catch (e: any) {
-            setError('Auto-detection error: ' + (e.message || 'Network error'));
-        } finally {
-            setIsFixingWaba(false);
-        }
-    };
-
-    const handleSubmitToMeta = async (tpl: Template, isRetry = false) => {
+    const handleSubmitToMeta = async (tpl: Template) => {
         setSubmittingToMeta(true);
         setError('');
         setSuccess('');
@@ -384,15 +340,7 @@ export default function TemplatesPage() {
                 setSuccess(`Template "${tpl.name}" submitted to Meta! Status is now PENDING review.`);
                 fetchTemplates(true);
             } else {
-                const errMsg = data.error?.message || 'Meta submission failed. Please verify your WhatsApp Business Account is connected in LoomiFlow.';
-                if (!isRetry && (errMsg.includes('Unsupported post request') || errMsg.includes('does not exist') || errMsg.includes('cannot be loaded') || errMsg.includes('813686775108424'))) {
-                    setSuccess('Attempting automatic WABA ID auto-discovery and retry...');
-                    const fixed = await tryAutoFixWaba();
-                    if (fixed) {
-                        return handleSubmitToMeta(tpl, true);
-                    }
-                }
-                setError(errMsg);
+                setError(data.error?.message || 'Meta submission failed. Please verify your WhatsApp Business Account is connected in LoomiFlow.');
             }
         } catch (err: any) {
             setError(err.message || 'Failed to submit template to Meta.');
@@ -401,7 +349,7 @@ export default function TemplatesPage() {
         }
     };
 
-    const handleSyncAllTurfHubToMeta = async (isRetry = false) => {
+    const handleSyncAllTurfHubToMeta = async () => {
         setSyncingAllTurf(true);
         setError('');
         setSuccess('');
@@ -409,7 +357,6 @@ export default function TemplatesPage() {
         let successCount = 0;
         let failCount = 0;
         let lastErr = '';
-        let needsWabaFix = false;
 
         for (const tpl of turfTemplates) {
             try {
@@ -428,24 +375,11 @@ export default function TemplatesPage() {
                     successCount++;
                 } else {
                     failCount++;
-                    const msg = d.error?.message || d.message || 'Meta submission error';
-                    lastErr = msg;
-                    if (msg.includes('Unsupported post request') || msg.includes('does not exist') || msg.includes('cannot be loaded') || msg.includes('813686775108424')) {
-                        needsWabaFix = true;
-                    }
+                    lastErr = d.error?.message || d.message || 'Meta submission error';
                 }
             } catch (e: any) {
                 failCount++;
                 lastErr = e.message;
-            }
-        }
-
-        // Auto-heal if WABA error occurred and hasn't retried yet
-        if (!isRetry && needsWabaFix && successCount === 0) {
-            setSuccess('Detecting true WhatsApp Business Account ID from Meta to resolve permission error...');
-            const fixed = await tryAutoFixWaba();
-            if (fixed) {
-                return handleSyncAllTurfHubToMeta(true);
             }
         }
 
@@ -1079,22 +1013,13 @@ export default function TemplatesPage() {
                                     <p className="text-xs text-amber-800 mt-1 leading-relaxed">
                                         Meta returned an error because ID <span className="font-mono font-semibold bg-amber-100/80 px-1 py-0.5 rounded">813686775108424</span> is your <strong>Meta Business Portfolio / Manager ID</strong>, not the <strong>WhatsApp Business Account (WABA) ID</strong> required for message templates.
                                     </p>
-                                    <div className="flex flex-wrap items-center gap-3 mt-3">
-                                        <button
-                                            type="button"
-                                            onClick={handleAutoFixWabaAndSync}
-                                            disabled={isFixingWaba || syncingAllTurf}
-                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-sm transition disabled:opacity-50"
-                                        >
-                                            {isFixingWaba ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                                            {isFixingWaba ? 'Detecting WABA ID...' : 'Auto-Detect Real WABA ID & Retry Sync'}
-                                        </button>
+                                    <div className="mt-3">
                                         <Link
                                             href="/whatsapp"
-                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100/60 font-medium text-xs transition"
+                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-sm transition"
                                         >
-                                            Open WhatsApp Connection Page
-                                            <ExternalLink className="w-3 h-3 ml-0.5" />
+                                            Go to WhatsApp Connection to Edit WABA ID
+                                            <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
                                         </Link>
                                     </div>
                                 </div>

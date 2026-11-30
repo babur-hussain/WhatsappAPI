@@ -227,145 +227,6 @@ export class TemplateService {
     }
 
     /**
-     * Inspect Meta access token, phone number, and business account to auto-discover the actual WABA ID.
-     * Prevents failures when a user inputs a Business Manager ID or Phone Number ID instead of a WABA ID.
-     */
-    public async discoverRealWABAId(
-        accessToken: string,
-        phoneNumberId?: string | null,
-        currentWabaId?: string | null
-    ): Promise<string | null> {
-        logger.info(`[discoverRealWABAId] Starting auto-discovery (phoneId: ${phoneNumberId}, currentId: ${currentWabaId})`);
-
-        // Strategy 1: Check Phone Number node for parent whatsapp_business_account
-        if (phoneNumberId) {
-            try {
-                const phoneRes = await fetch(
-                    `https://graph.facebook.com/${this.API_VERSION}/${phoneNumberId}?fields=id,display_phone_number,whatsapp_business_account`,
-                    { headers: { Authorization: `Bearer ${accessToken}` } }
-                );
-                if (phoneRes.ok) {
-                    const phoneData: any = await phoneRes.json();
-                    const waba = phoneData?.whatsapp_business_account?.id;
-                    if (waba) {
-                        logger.info(`[discoverRealWABAId] Successfully discovered WABA ID ${waba} via phone number ${phoneNumberId}`);
-                        return waba;
-                    }
-                } else {
-                    const errText = await phoneRes.text();
-                    logger.warn(`[discoverRealWABAId] Phone node query returned ${phoneRes.status}: ${errText}`);
-                }
-            } catch (e) {
-                logger.warn(`[discoverRealWABAId] Error querying phone node: ${(e as Error).message}`);
-            }
-        }
-
-        // Strategy 2: If currentWabaId is a Business Manager ID, query owned/client WABAs
-        if (currentWabaId) {
-            try {
-                const ownedRes = await fetch(
-                    `https://graph.facebook.com/${this.API_VERSION}/${currentWabaId}/owned_whatsapp_business_accounts`,
-                    { headers: { Authorization: `Bearer ${accessToken}` } }
-                );
-                if (ownedRes.ok) {
-                    const ownedData: any = await ownedRes.json();
-                    const firstWaba = ownedData?.data?.[0]?.id;
-                    if (firstWaba) {
-                        logger.info(`[discoverRealWABAId] Successfully discovered WABA ID ${firstWaba} via business ${currentWabaId} owned accounts`);
-                        return firstWaba;
-                    }
-                }
-
-                const clientRes = await fetch(
-                    `https://graph.facebook.com/${this.API_VERSION}/${currentWabaId}/client_whatsapp_business_accounts`,
-                    { headers: { Authorization: `Bearer ${accessToken}` } }
-                );
-                if (clientRes.ok) {
-                    const clientData: any = await clientRes.json();
-                    const firstWaba = clientData?.data?.[0]?.id;
-                    if (firstWaba) {
-                        logger.info(`[discoverRealWABAId] Successfully discovered WABA ID ${firstWaba} via business ${currentWabaId} client accounts`);
-                        return firstWaba;
-                    }
-                }
-            } catch (e) {
-                logger.warn(`[discoverRealWABAId] Error querying business node: ${(e as Error).message}`);
-            }
-        }
-
-        // Strategy 3: Inspect debug_token granular scopes
-        try {
-            const debugRes = await fetch(
-                `https://graph.facebook.com/${this.API_VERSION}/debug_token?input_token=${accessToken}`,
-                { headers: { Authorization: `Bearer ${accessToken}` } }
-            );
-            if (debugRes.ok) {
-                const debugData: any = await debugRes.json();
-                const granular = debugData?.data?.granular_scopes || [];
-                for (const item of granular) {
-                    if (
-                        (item.scope === 'whatsapp_business_management' || item.scope === 'whatsapp_business_messaging') &&
-                        item.target_ids &&
-                        item.target_ids.length > 0
-                    ) {
-                        logger.info(`[discoverRealWABAId] Successfully discovered WABA ID ${item.target_ids[0]} via granular_scopes`);
-                        return item.target_ids[0];
-                    }
-                }
-
-                // Strategy 4: Query App's whatsapp_business_accounts if app_id is present
-                const appId = debugData?.data?.app_id;
-                if (appId) {
-                    const appWabaRes = await fetch(
-                        `https://graph.facebook.com/${this.API_VERSION}/${appId}/whatsapp_business_accounts`,
-                        { headers: { Authorization: `Bearer ${accessToken}` } }
-                    );
-                    if (appWabaRes.ok) {
-                        const appWabaData: any = await appWabaRes.json();
-                        const firstWaba = appWabaData?.data?.[0]?.id;
-                        if (firstWaba) {
-                            logger.info(`[discoverRealWABAId] Successfully discovered WABA ID ${firstWaba} via app accounts`);
-                            return firstWaba;
-                        }
-                    }
-                }
-            }
-        } catch (e) {
-            logger.warn(`[discoverRealWABAId] Error querying debug_token: ${(e as Error).message}`);
-        }
-
-        // Strategy 5: Query user's businesses
-        try {
-            const meRes = await fetch(
-                `https://graph.facebook.com/${this.API_VERSION}/me/businesses`,
-                { headers: { Authorization: `Bearer ${accessToken}` } }
-            );
-            if (meRes.ok) {
-                const meData: any = await meRes.json();
-                const businesses = meData?.data || [];
-                for (const biz of businesses) {
-                    const bizWabaRes = await fetch(
-                        `https://graph.facebook.com/${this.API_VERSION}/${biz.id}/owned_whatsapp_business_accounts`,
-                        { headers: { Authorization: `Bearer ${accessToken}` } }
-                    );
-                    if (bizWabaRes.ok) {
-                        const bizWabaData: any = await bizWabaRes.json();
-                        const firstWaba = bizWabaData?.data?.[0]?.id;
-                        if (firstWaba) {
-                            logger.info(`[discoverRealWABAId] Successfully discovered WABA ID ${firstWaba} via me/businesses`);
-                            return firstWaba;
-                        }
-                    }
-                }
-            }
-        } catch (e) {
-            logger.warn(`[discoverRealWABAId] Error querying me/businesses: ${(e as Error).message}`);
-        }
-
-        return null;
-    }
-
-    /**
      * Ensure all components with variables (BODY, HEADER, BUTTONS) contain valid Meta examples.
      * Meta rejects template creation if variables exist without example values.
      */
@@ -410,7 +271,7 @@ export class TemplateService {
         limit?: number;
         after?: string;
     }) {
-        const { wabaId, accessToken, phoneNumberId } = await this.getFactoryWABA(factoryId);
+        const { wabaId, accessToken } = await this.getFactoryWABA(factoryId);
 
         const params = new URLSearchParams();
         params.append('limit', String(filters?.limit || 100));
@@ -428,28 +289,6 @@ export class TemplateService {
 
         if (!response.ok) {
             const errBody = await response.text();
-            if (errBody.includes('Unsupported') || errBody.includes('does not exist') || errBody.includes('cannot be loaded')) {
-                const discovered = await this.discoverRealWABAId(accessToken, phoneNumberId, wabaId);
-                if (discovered && discovered !== wabaId) {
-                    logger.info(`Auto-correcting WABA ID in getTemplates from ${wabaId} to ${discovered}...`);
-                    await prisma.factory.update({
-                        where: { id: factoryId },
-                        data: { whatsappBusinessAccountId: discovered },
-                    }).catch(() => {});
-
-                    const retryUrl = `https://graph.facebook.com/${this.API_VERSION}/${discovered}/message_templates?${params.toString()}`;
-                    const retryRes = await fetch(retryUrl, {
-                        headers: { 'Authorization': `Bearer ${accessToken}` },
-                    });
-                    if (retryRes.ok) {
-                        const retryData = await retryRes.json();
-                        return {
-                            templates: retryData.data || [],
-                            paging: retryData.paging || null,
-                        };
-                    }
-                }
-            }
             throw new Error(`Failed to fetch templates: ${response.statusText} - ${errBody}`);
         }
 
@@ -482,7 +321,7 @@ export class TemplateService {
     // ─── Create Template ────────────────────────────────────────────────────
 
     public async createTemplate(factoryId: string, data: CreateTemplateData) {
-        const { wabaId, accessToken, phoneNumberId } = await this.getFactoryWABA(factoryId);
+        const { wabaId, accessToken } = await this.getFactoryWABA(factoryId);
 
         // Upload sample media for any media headers (IMAGE/VIDEO/DOCUMENT) to get valid handles
         const withHeaderHandles = await this.ensureHeaderExamplesAsync(data.components, accessToken);
@@ -515,35 +354,6 @@ export class TemplateService {
         if (!response.ok) {
             const rawText = await response.text();
             logger.error(`[META_RAW_ERROR] ${response.status} ${response.statusText} - ${rawText}`);
-
-            // Auto-heal if the user configured a Phone Number ID or Business Manager ID instead of a WABA ID
-            if (rawText.includes('Unsupported') || rawText.includes('does not exist') || rawText.includes('cannot be loaded')) {
-                const discovered = await this.discoverRealWABAId(accessToken, phoneNumberId, wabaId);
-                if (discovered && discovered !== wabaId) {
-                    logger.info(`Auto-correcting WABA ID from ${wabaId} to ${discovered}...`);
-                    await prisma.factory.update({
-                        where: { id: factoryId },
-                        data: { whatsappBusinessAccountId: discovered },
-                    }).catch(() => {});
-
-                    const retryUrl = `https://graph.facebook.com/${this.API_VERSION}/${discovered}/message_templates`;
-                    const retryRes = await fetch(retryUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${accessToken}`,
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify(payload),
-                    });
-
-                    if (retryRes.ok) {
-                        return retryRes.json();
-                    } else {
-                        const retryText = await retryRes.text();
-                        logger.error(`[META_RETRY_ERROR] ${retryRes.status} - ${retryText}`);
-                    }
-                }
-            }
 
             let errBody: any = {};
             try {
@@ -593,34 +403,17 @@ export class TemplateService {
     // ─── Delete Template ────────────────────────────────────────────────────
 
     public async deleteTemplate(factoryId: string, templateName: string) {
-        const { wabaId, accessToken, phoneNumberId } = await this.getFactoryWABA(factoryId);
+        const { wabaId, accessToken } = await this.getFactoryWABA(factoryId);
 
         const url = `https://graph.facebook.com/${this.API_VERSION}/${wabaId}/message_templates?name=${encodeURIComponent(templateName)}`;
 
-        let response = await fetch(url, {
+        const response = await fetch(url, {
             method: 'DELETE',
             headers: { 'Authorization': `Bearer ${accessToken}` },
         });
 
         if (!response.ok) {
-            const rawText = await response.text();
-            if (rawText.includes('Unsupported') || rawText.includes('does not exist') || rawText.includes('cannot be loaded')) {
-                const discovered = await this.discoverRealWABAId(accessToken, phoneNumberId, wabaId);
-                if (discovered && discovered !== wabaId) {
-                    await prisma.factory.update({
-                        where: { id: factoryId },
-                        data: { whatsappBusinessAccountId: discovered },
-                    }).catch(() => {});
-                    const retryUrl = `https://graph.facebook.com/${this.API_VERSION}/${discovered}/message_templates?name=${encodeURIComponent(templateName)}`;
-                    const retryRes = await fetch(retryUrl, {
-                        method: 'DELETE',
-                        headers: { 'Authorization': `Bearer ${accessToken}` },
-                    });
-                    if (retryRes.ok) return retryRes.json();
-                }
-            }
-            let errBody: any = {};
-            try { errBody = JSON.parse(rawText); } catch (e) { }
+            const errBody = await response.json().catch(() => ({}));
             const message = errBody?.error?.message || response.statusText;
             throw new Error(`Failed to delete template: ${message}`);
         }

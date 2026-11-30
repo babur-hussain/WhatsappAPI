@@ -20,8 +20,7 @@ import {
     ChevronDown,
     ChevronUp,
     PlayCircle,
-    Terminal,
-    Sparkles
+    Terminal
 } from "lucide-react";
 
 const BACKEND_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://whatsappapi.lfvs.in';
@@ -66,48 +65,17 @@ export default function WhatsAppPage() {
     const [copied, setCopied] = useState(false);
     const [copiedToken, setCopiedToken] = useState(false);
 
-    // WABA Auto-detection & manual edit states
-    const [isDetectingWaba, setIsDetectingWaba] = useState(false);
+    // Manual WABA edit states
+    const [isSavingWaba, setIsSavingWaba] = useState(false);
     const [isEditingWaba, setIsEditingWaba] = useState(false);
     const [editWabaValue, setEditWabaValue] = useState('');
     const [wabaFeedback, setWabaFeedback] = useState<{ success: boolean; message: string } | null>(null);
 
     const webhookUrl = WEBHOOK_URL;
 
-    const handleAutoDetectWaba = async () => {
-        setIsDetectingWaba(true);
-        setWabaFeedback(null);
-        try {
-            const res = await fetch(`${API_BASE}/detect-waba`, {
-                method: 'POST',
-                headers: getHeaders(),
-            });
-            const data = await res.json();
-            if (data.success && data.data?.discoveredWabaId) {
-                setConnectedBusinessAccountId(data.data.discoveredWabaId);
-                setWabaFeedback({
-                    success: true,
-                    message: `Auto-detected WABA ID: ${data.data.discoveredWabaId}`,
-                });
-            } else {
-                setWabaFeedback({
-                    success: false,
-                    message: data.error?.message || 'Could not auto-detect WABA ID. Please copy it from Meta Developers → WhatsApp → API Setup.',
-                });
-            }
-        } catch (e: any) {
-            setWabaFeedback({
-                success: false,
-                message: 'Auto-detection failed: ' + e.message,
-            });
-        } finally {
-            setIsDetectingWaba(false);
-        }
-    };
-
     const handleSaveWabaId = async () => {
         if (!editWabaValue.trim()) return;
-        setIsDetectingWaba(true);
+        setIsSavingWaba(true);
         setWabaFeedback(null);
         try {
             const res = await fetch(`${API_BASE}/waba`, {
@@ -135,7 +103,7 @@ export default function WhatsAppPage() {
                 message: e.message,
             });
         } finally {
-            setIsDetectingWaba(false);
+            setIsSavingWaba(false);
         }
     };
 
@@ -418,28 +386,16 @@ export default function WhatsAppPage() {
                             <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-medium text-gray-500 uppercase tracking-wider">WhatsApp Business Account (WABA) ID</label>
-                                    <div className="flex items-center gap-1.5">
-                                        <button
-                                            type="button"
-                                            onClick={handleAutoDetectWaba}
-                                            disabled={isDetectingWaba}
-                                            className="text-[11px] text-emerald-700 hover:text-emerald-900 font-semibold flex items-center gap-1 hover:underline disabled:opacity-50"
-                                        >
-                                            {isDetectingWaba ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                                            Auto-Detect
-                                        </button>
-                                        <span className="text-gray-300">|</span>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setEditWabaValue(connectedBusinessAccountId);
-                                                setIsEditingWaba(!isEditingWaba);
-                                            }}
-                                            className="text-[11px] text-blue-700 hover:text-blue-900 font-medium hover:underline"
-                                        >
-                                            {isEditingWaba ? 'Cancel' : 'Edit'}
-                                        </button>
-                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setEditWabaValue(connectedBusinessAccountId);
+                                            setIsEditingWaba(!isEditingWaba);
+                                        }}
+                                        className="text-[11px] text-blue-700 hover:text-blue-900 font-medium hover:underline"
+                                    >
+                                        {isEditingWaba ? 'Cancel' : 'Edit'}
+                                    </button>
                                 </div>
                                 {isEditingWaba ? (
                                     <div className="flex items-center gap-2 mt-1">
@@ -452,9 +408,10 @@ export default function WhatsAppPage() {
                                         <Button
                                             size="sm"
                                             onClick={handleSaveWabaId}
-                                            disabled={isDetectingWaba || !editWabaValue.trim()}
+                                            disabled={isSavingWaba || !editWabaValue.trim()}
                                             className="h-9 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
                                         >
+                                            {isSavingWaba ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
                                             Save
                                         </Button>
                                     </div>
