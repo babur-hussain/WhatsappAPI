@@ -1,6 +1,8 @@
 import prisma from '../config/database';
 import { whatsappService } from './whatsapp.service';
 import { logger } from '../config/logger';
+import { SenderType } from '@prisma/client';
+import { getIO } from '../socket/socket.server';
 
 export class ExternalService {
     /**
@@ -65,6 +67,15 @@ export class ExternalService {
                 },
             });
 
+            // Record into Conversation & Lead so it appears in LoomiFlow Chat UI
+            await this.recordOutboundConversationMessage({
+                factoryId,
+                to: normalizedPhone,
+                content: message,
+                whatsappMessageId: metaMessageId,
+                sender: SenderType.BOT,
+            });
+
             return {
                 success: true,
                 messageId: metaMessageId,
@@ -95,7 +106,8 @@ export class ExternalService {
         templateName: string,
         languageCode: string = 'en',
         components?: any[],
-        correlationId?: string
+        correlationId?: string,
+        templateContent?: string
     ): Promise<any> {
         const factory = await prisma.factory.findUnique({
             where: { id: factoryId },
@@ -137,6 +149,16 @@ export class ExternalService {
                     status: 'SENT',
                     metaMessageId,
                 },
+            });
+
+            // Record into Conversation & Lead so it appears in LoomiFlow Chat UI
+            const displayContent = templateContent || this.buildTemplateDisplayText(templateName, components);
+            await this.recordOutboundConversationMessage({
+                factoryId,
+                to: normalizedPhone,
+                content: displayContent,
+                whatsappMessageId: metaMessageId,
+                sender: SenderType.BOT,
             });
 
             return {
@@ -198,6 +220,16 @@ export class ExternalService {
             await prisma.externalMessageLog.update({
                 where: { id: logEntry.id },
                 data: { status: 'SENT', metaMessageId },
+            });
+
+            // Record into Conversation & Lead
+            const displayContent = caption ? `[Media: document] ${documentUrl}\n${caption}` : `[Media: document] ${documentUrl}`;
+            await this.recordOutboundConversationMessage({
+                factoryId,
+                to: normalizedPhone,
+                content: displayContent,
+                whatsappMessageId: metaMessageId,
+                sender: SenderType.BOT,
             });
 
             return {
@@ -360,6 +392,114 @@ export class ExternalService {
         if (!response.ok) {
             throw new Error(`Webhook delivery failed: ${response.status}`);
         }
+    }
+
+    /**
+     * Record an outgoing message to the conversation chat history and notify the CRM in real-time.
+     */
+    private async recordOutboundConversationMessage(params: {
+        factoryId: string;
+        to: string;
+        content: string;
+        whatsappMessageId?: string | null;
+        sender: SenderType;
+    }): Promise<void> {
+        try {
+            const { factoryId, to, content, whatsappMessageId, sender } = params;
+            const digits = to.replace(/\D/g, '');
+
+            // 1. Find or create lead (using normalized phone or plain digits)
+            let lead = await prisma.lead.findFirst({
+                where: {
+                    factoryId,
+                    OR: [
+                        { customerPhone: to },
+                        { customerPhone: digits },
+                        { customerPhone: `+${digits}` },
+                    ],
+                },
+            });
+
+            if (!lead) {
+                lead = await prisma.lead.create({
+                    data: {
+                        factoryId,
+                        customerPhone: to,
+                        lastMessage: content,
+                        status: 'NEW',
+                        source: 'WHATSAPP',
+                    },
+                });
+            }
+
+            // 2. Create message in Prisma
+            const message = await prisma.message.create({
+                data: {
+                    leadId: lead.id,
+                    factoryId,
+                    content,
+                    sender,
+                    timestamp: new Date(),
+                    whatsappMessageId: whatsappMessageId || undefined,
+                    status: 'SENT',
+                },
+            });
+
+            // 3. Update lead's last message & time
+            const updatedLead = await prisma.lead.update({
+                where: { id: lead.id },
+                data: {
+                    lastMessage: content,
+                    updatedAt: new Date(),
+                },
+            });
+
+            // 4. Emit real-time WebSocket event so open Conversations screen updates instantly!
+            try {
+                const io = getIO();
+                if (io) {
+                    const messagePayload = {
+                        leadId: lead.id,
+                        message: {
+                            id: message.id,
+                            content,
+                            sender,
+                            timestamp: message.timestamp.toISOString(),
+                            status: 'SENT',
+                        },
+                        lead: {
+                            id: lead.id,
+                            customerPhone: lead.customerPhone,
+                            customerName: lead.customerName,
+                            profilePicture: lead.profilePicture,
+                            status: updatedLead.status,
+                            lastMessage: content,
+                            lastMessageSender: sender,
+                            lastMessageTime: message.timestamp.toISOString(),
+                            messageCount: 1,
+                            unreadCount: lead.unreadCount || 0,
+                        },
+                    };
+                    io.to(`factory:${factoryId}`).emit('new_message', messagePayload);
+                    io.emit('new_message', messagePayload);
+                }
+            } catch (socketErr) {
+                // Non-blocking socket error
+            }
+        } catch (err: any) {
+            logger.error(`[External] Failed to record conversation message: ${err.message}`);
+        }
+    }
+
+    private buildTemplateDisplayText(templateName: string, components?: any[]): string {
+        const bodyComp = components?.find((c: any) => c.type?.toLowerCase() === 'body');
+        if (bodyComp?.parameters && Array.isArray(bodyComp.parameters)) {
+            const params = bodyComp.parameters.map((p: any) => p.text || '').filter(Boolean);
+            if (params.length > 0) {
+                return `*Template: ${templateName}*\n${params.join('\n')}`;
+            }
+        }
+        return `[Template: ${templateName}]`;
     }
 
     /**

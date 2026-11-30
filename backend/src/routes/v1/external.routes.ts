@@ -21,6 +21,7 @@ const sendTemplateSchema = z.object({
     languageCode: z.string().min(2).max(5).default('en'),
     components: z.array(z.any()).optional(),
     correlationId: z.string().max(128).optional(),
+    templateContent: z.string().optional(),
 });
 
 const sendDocumentSchema = z.object({
@@ -91,14 +92,15 @@ router.post('/send-template', async (req: ApiKeyRequest, res: Response) => {
             });
         }
 
-        const { to, templateName, languageCode, components, correlationId } = parsed.data;
+        const { to, templateName, languageCode, components, correlationId, templateContent } = parsed.data;
         const result = await externalService.sendTemplate(
             req.factoryId!,
             to,
             templateName,
             languageCode,
             components,
-            correlationId
+            correlationId,
+            templateContent
         );
         return res.json(result);
     } catch (error: any) {

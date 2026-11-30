@@ -393,10 +393,12 @@ export const receiveWebhook = catchAsync(async (req: Request, res: Response) => 
                     }
                 } else {
                     console.log(`No internal message found for wamid: ${whatsappMessageId}. Forwarding external status update...`);
-                    const newStatus = status.toUpperCase() as 'DELIVERED' | 'READ' | 'FAILED';
-                    const errorMsg = statusUpdate.errors?.[0]?.message || statusUpdate.errors?.[0]?.title;
-                    await externalService.updateDeliveryStatus(whatsappMessageId, newStatus, errorMsg);
                 }
+
+                // Always sync delivery status to external message log and forward webhooks
+                const newDeliveryStatus = status.toUpperCase() as 'DELIVERED' | 'READ' | 'FAILED';
+                const errorMsg = statusUpdate.errors?.[0]?.message || statusUpdate.errors?.[0]?.title;
+                await externalService.updateDeliveryStatus(whatsappMessageId, newDeliveryStatus, errorMsg);
             } catch (err: any) {
                 console.error(`Error processing status update: ${err.message}`);
             }
