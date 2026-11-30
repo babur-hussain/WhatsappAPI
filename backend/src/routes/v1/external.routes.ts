@@ -197,7 +197,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
         language: "en",
         status: "APPROVED",
         components: [
-            { type: "HEADER", format: "TEXT", text: "🏟️ Match Booking Confirmed" },
+            { type: "HEADER", format: "TEXT", text: "Match Booking Confirmed" },
             { type: "BODY", text: "Hi! Your booking for {{2}} at {{1}} is confirmed for {{3}} at {{4}}.\n\nBooking ID: #{{5}}\nCourt: {{2}}\nAmount Paid: ₹{{6}}\n\nShow this pass at the turf counter to check in. Have a great match!" },
             { type: "FOOTER", text: "TurfHub × LoomiFlow Verified" }
         ]
@@ -209,7 +209,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
         language: "en",
         status: "APPROVED",
         components: [
-            { type: "HEADER", format: "TEXT", text: "⚡ New Court Booking Alert" },
+            { type: "HEADER", format: "TEXT", text: "New Court Booking Alert" },
             { type: "BODY", text: "New booking received for {{1}} on {{2}} at {{3}}!\n\nBooking ID: #{{4}}\nPlayer: {{5}}\nPhone: {{6}}\nPayment: ₹{{7}} (Online Confirmed)\n\nPlease ensure lighting and court are prepared on time." },
             { type: "FOOTER", text: "TurfHub Facility Suite" }
         ]
@@ -221,7 +221,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
         language: "en",
         status: "APPROVED",
         components: [
-            { type: "HEADER", format: "TEXT", text: "🏏 Match Squad Pass" },
+            { type: "HEADER", format: "TEXT", text: "Match Squad Pass" },
             { type: "BODY", text: "Hey champion! {{1}} has invited you to play {{2}} at {{3}}.\n\nDate: {{4}}\nTime: {{5}}\nPitch: {{6}}\n\nTap below to confirm your spot and view turf rules & directions." },
             { type: "FOOTER", text: "Squad Lineup • TurfHub" }
         ]
@@ -233,7 +233,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
         language: "en",
         status: "APPROVED",
         components: [
-            { type: "HEADER", format: "TEXT", text: "⏰ Upcoming Match Reminder" },
+            { type: "HEADER", format: "TEXT", text: "Upcoming Match Reminder" },
             { type: "BODY", text: "Warm up! Your game at {{1}} begins in {{2}} minutes ({{3}}).\n\nPitch: {{4}}\nBooking ID: #{{5}}\n\nPlease arrive 10 minutes prior for warmup and footwear checks. Have a winning match!" },
             { type: "FOOTER", text: "TurfHub Matchday Alerts" }
         ]
@@ -257,7 +257,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
         language: "en",
         status: "APPROVED",
         components: [
-            { type: "HEADER", format: "TEXT", text: "🌟 Rate Your Turf Experience" },
+            { type: "HEADER", format: "TEXT", text: "Rate Your Turf Experience" },
             { type: "BODY", text: "Thanks for playing at {{1}}! How was the pitch surface, bounce, and stadium lighting?\n\nLeave a quick 30-second review to help fellow players and earn 50 TurfCoins on your next game!" },
             { type: "FOOTER", text: "TurfHub Player Community" }
         ]

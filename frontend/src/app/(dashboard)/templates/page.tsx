@@ -164,6 +164,22 @@ function Modal({ children, title, icon, onClose }: { children: React.ReactNode; 
     );
 }
 
+const EMOJI_AND_FORMAT_REGEX = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2300-\u23FF]|[\u2B50-\u2B55]|[\uFE00-\uFE0F]|[\u200D]|[*_~`]/g;
+
+const sanitizeComponentsForMeta = (components: any[]): any[] => {
+    return (components || []).map((comp: any) => {
+        if (comp.type === 'HEADER' && comp.format === 'TEXT' && comp.text) {
+            const cleanText = comp.text
+                .replace(/[\r\n]+/g, ' ')
+                .replace(EMOJI_AND_FORMAT_REGEX, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            return { ...comp, text: cleanText };
+        }
+        return comp;
+    });
+};
+
 // ─── Main Page ───────────────────────────────────────────────────────────────
 export default function TemplatesPage() {
     const [templates, setTemplates] = useState<Template[]>(META_DEFAULT_TEMPLATES as Template[]);
@@ -238,9 +254,14 @@ export default function TemplatesPage() {
         if (formHeaderType !== 'NONE') {
             const header: any = { type: 'HEADER', format: formHeaderType };
             if (formHeaderType === 'TEXT') {
-                header.text = formHeaderText;
+                const cleanHeader = formHeaderText
+                    .replace(/[\r\n]+/g, ' ')
+                    .replace(EMOJI_AND_FORMAT_REGEX, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                header.text = cleanHeader;
                 // Extract variables like {{1}} from header text
-                const matches = formHeaderText.match(/\{\{\d+\}\}/g);
+                const matches = cleanHeader.match(/\{\{\d+\}\}/g);
                 if (matches && matches.length > 0) {
                     header.example = { header_text: Array(matches.length).fill('Sample') };
                 }
@@ -332,7 +353,7 @@ export default function TemplatesPage() {
                     name: tpl.name,
                     category: tpl.category,
                     language: tpl.language || 'en',
-                    components: tpl.components,
+                    components: sanitizeComponentsForMeta(tpl.components),
                 }),
             });
             const data = await res.json();
@@ -367,7 +388,7 @@ export default function TemplatesPage() {
                         name: tpl.name,
                         category: tpl.category,
                         language: tpl.language || 'en',
-                        components: tpl.components,
+                        components: sanitizeComponentsForMeta(tpl.components),
                     }),
                 });
                 const d = await res.json();

@@ -42,7 +42,7 @@ rsync -avz \
   --exclude 'dist' \
   --exclude '.next' \
   --exclude '*.pem' \
-  --exclude '.env.deploy' \
+  --exclude '.env' --exclude '.env.*' --exclude '.env.deploy' \
   -e "ssh -i $KEY -o StrictHostKeyChecking=no" \
   "$SCRIPT_DIR/../" \
   "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"

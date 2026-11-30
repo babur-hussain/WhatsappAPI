@@ -243,7 +243,15 @@ export class TemplateService {
                     };
                 }
             } else if (comp.type === 'HEADER' && comp.format === 'TEXT' && comp.text) {
-                const matches = comp.text.match(/\{\{\d+\}\}/g);
+                // Strip emojis, newlines, and markdown formatting characters from TEXT headers per Meta rules:
+                // "The message header can't have any new lines, formatting characters, emojis or asterisks"
+                const cleanHeader = comp.text
+                    .replace(/[\r\n]+/g, ' ')
+                    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2300-\u23FF]|[\u2B50-\u2B55]|[\uFE00-\uFE0F]|[\u200D]|[*_~`]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                updated.text = cleanHeader;
+                const matches = cleanHeader.match(/\{\{\d+\}\}/g);
                 if (matches && matches.length > 0 && !comp.example?.header_text) {
                     updated.example = {
                         header_text: matches.map((_, i) => `Header_${i + 1}`),
@@ -323,8 +331,27 @@ export class TemplateService {
     public async createTemplate(factoryId: string, data: CreateTemplateData) {
         const { wabaId, accessToken } = await this.getFactoryWABA(factoryId);
 
+        // Sanitize HEADER text: Meta rejects newlines, emojis, asterisks, underscores (formatting chars)
+        const sanitizedComponents = data.components.map((comp) => {
+            if (comp.type === 'HEADER' && comp.format === 'TEXT' && comp.text) {
+                return {
+                    ...comp,
+                    text: comp.text
+                        .replace(/[\r\n]+/g, ' ')          // remove newlines
+                        .replace(/\*([^*]*)\*/g, '$1')     // strip *bold*
+                        .replace(/_([^_]*)_/g, '$1')       // strip _italic_
+                        .replace(/~([^~]*)~/g, '$1')       // strip ~strikethrough~
+                        .replace(/```([^`]*)```/g, '$1')   // strip ```code```
+                        // eslint-disable-next-line no-control-regex
+                        .replace(/[\u0000-\u001F\u007F]/g, '')  // strip control chars
+                        .trim(),
+                };
+            }
+            return comp;
+        });
+
         // Upload sample media for any media headers (IMAGE/VIDEO/DOCUMENT) to get valid handles
-        const withHeaderHandles = await this.ensureHeaderExamplesAsync(data.components, accessToken);
+        const withHeaderHandles = await this.ensureHeaderExamplesAsync(sanitizedComponents, accessToken);
         const processedComponents = this.ensureAllExamples(withHeaderHandles);
 
         const payload: any = {

@@ -50,7 +50,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
             {
                 "type": "HEADER",
                 "format": "TEXT",
-                "text": "🏟️ Match Booking Confirmed"
+                "text": "Match Booking Confirmed"
             },
             {
                 "type": "BODY",
@@ -89,7 +89,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
             {
                 "type": "HEADER",
                 "format": "TEXT",
-                "text": "⚡ New Court Booking Alert"
+                "text": "New Court Booking Alert"
             },
             {
                 "type": "BODY",
@@ -123,7 +123,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
             {
                 "type": "HEADER",
                 "format": "TEXT",
-                "text": "🏏 Match Squad Pass"
+                "text": "Match Squad Pass"
             },
             {
                 "type": "BODY",
@@ -162,7 +162,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
             {
                 "type": "HEADER",
                 "format": "TEXT",
-                "text": "⏰ Upcoming Match Reminder"
+                "text": "Upcoming Match Reminder"
             },
             {
                 "type": "BODY",
@@ -224,7 +224,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
             {
                 "type": "HEADER",
                 "format": "TEXT",
-                "text": "🌟 Rate Your Turf Experience"
+                "text": "Rate Your Turf Experience"
             },
             {
                 "type": "BODY",
@@ -1706,7 +1706,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
             {
                 "type": "HEADER",
                 "format": "TEXT",
-                "text": "Order Confirmed! ✅"
+                "text": "Order Confirmed"
             },
             {
                 "type": "BODY",
