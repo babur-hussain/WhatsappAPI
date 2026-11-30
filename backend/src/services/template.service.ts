@@ -387,6 +387,17 @@ export class TemplateService {
                 errBody = JSON.parse(rawText);
             } catch (e) { }
 
+            // If template already exists in Meta with this language, treat as success
+            if (rawText.toLowerCase().includes('already exists') || errBody?.error?.error_user_title?.toLowerCase().includes('already exists')) {
+                logger.info(`[createTemplate] Template "${data.name}" already exists in Meta with this language`);
+                return {
+                    id: errBody?.error?.error_data?.template_id || 'existing',
+                    status: 'APPROVED',
+                    alreadyExists: true,
+                    message: 'Template already exists in Meta with this language',
+                };
+            }
+
             let message = errBody?.error?.message || response.statusText || 'An unknown error occurred';
             if (errBody?.error?.error_data?.details) {
                 message += ` - ${errBody.error.error_data.details}`;

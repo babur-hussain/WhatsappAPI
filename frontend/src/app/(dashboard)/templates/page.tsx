@@ -358,10 +358,20 @@ export default function TemplatesPage() {
             });
             const data = await res.json();
             if (res.ok) {
-                setSuccess(`Template "${tpl.name}" submitted to Meta! Status is now PENDING review.`);
+                if (data.data?.alreadyExists) {
+                    setSuccess(`Template "${tpl.name}" already exists in your WhatsApp Business Account on Meta!`);
+                } else {
+                    setSuccess(`Template "${tpl.name}" submitted to Meta! Status is now PENDING review.`);
+                }
                 fetchTemplates(true);
             } else {
-                setError(data.error?.message || 'Meta submission failed. Please verify your WhatsApp Business Account is connected in LoomiFlow.');
+                const errMsg = data.error?.message || 'Meta submission failed. Please verify your WhatsApp Business Account is connected in LoomiFlow.';
+                if (errMsg.toLowerCase().includes('already exists') || errMsg.toLowerCase().includes('already english content')) {
+                    setSuccess(`Template "${tpl.name}" already exists in your WhatsApp Business Account on Meta!`);
+                    fetchTemplates(true);
+                } else {
+                    setError(errMsg);
+                }
             }
         } catch (err: any) {
             setError(err.message || 'Failed to submit template to Meta.');
@@ -376,6 +386,7 @@ export default function TemplatesPage() {
         setSuccess('');
         const turfTemplates = templates.filter(t => t.name.startsWith('th_'));
         let successCount = 0;
+        let alreadyExistsCount = 0;
         let failCount = 0;
         let lastErr = '';
 
@@ -393,10 +404,19 @@ export default function TemplatesPage() {
                 });
                 const d = await res.json();
                 if (res.ok) {
-                    successCount++;
+                    if (d.data?.alreadyExists) {
+                        alreadyExistsCount++;
+                    } else {
+                        successCount++;
+                    }
                 } else {
-                    failCount++;
-                    lastErr = d.error?.message || d.message || 'Meta submission error';
+                    const msg = d.error?.message || d.message || '';
+                    if (msg.toLowerCase().includes('already exists') || msg.toLowerCase().includes('already english content')) {
+                        alreadyExistsCount++;
+                    } else {
+                        failCount++;
+                        lastErr = msg || 'Meta submission error';
+                    }
                 }
             } catch (e: any) {
                 failCount++;
@@ -404,12 +424,15 @@ export default function TemplatesPage() {
             }
         }
 
-        if (successCount > 0) {
-            setSuccess(`Successfully submitted ${successCount} TurfHub templates to Meta for approval!`);
+        if (successCount > 0 || alreadyExistsCount > 0) {
+            const parts: string[] = [];
+            if (successCount > 0) parts.push(`${successCount} submitted to Meta`);
+            if (alreadyExistsCount > 0) parts.push(`${alreadyExistsCount} already active in Meta`);
+            setSuccess(`All TurfHub templates are in Meta! (${parts.join(', ')})`);
             fetchTemplates(true);
         }
         if (failCount > 0) {
-            setError(`Failed to submit ${failCount} templates to Meta: ${lastErr}. Ensure WhatsApp Business Account is connected.`);
+            setError(`Failed to submit ${failCount} template(s) to Meta: ${lastErr}. Ensure WhatsApp Business Account is connected.`);
         }
         setSyncingAllTurf(false);
     };
