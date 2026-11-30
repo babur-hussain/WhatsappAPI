@@ -260,8 +260,17 @@ export class TemplateService {
             } else if (comp.type === 'BUTTONS' && comp.buttons) {
                 updated.buttons = comp.buttons.map(btn => {
                     const b: any = { ...btn };
+                    if (b.text) {
+                        b.text = b.text
+                            .replace(/[\r\n]+/g, ' ')
+                            .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2300-\u23FF]|[\u2B50-\u2B55]|[\uFE00-\uFE0F]|[\u200D]|[*_~`]/g, '')
+                            .replace(/\{\{\d+\}\}/g, '')
+                            .replace(/\s+/g, ' ')
+                            .trim()
+                            .slice(0, 25);
+                    }
                     if (b.type === 'URL' && b.url && b.url.includes('{{') && !b.example) {
-                        b.example = [b.url.replace(/\{\{\d+\}\}/g, 'sample_id')];
+                        b.example = [b.url.replace(/\{\{\d+\}\}/g, '12345')];
                     }
                     return b;
                 });
@@ -331,20 +340,39 @@ export class TemplateService {
     public async createTemplate(factoryId: string, data: CreateTemplateData) {
         const { wabaId, accessToken } = await this.getFactoryWABA(factoryId);
 
-        // Sanitize HEADER text: Meta rejects newlines, emojis, asterisks, underscores (formatting chars)
+        // Sanitize HEADER and BUTTONS text: Meta rejects newlines, emojis, asterisks, underscores (formatting chars)
+        const EMOJI_AND_FORMAT_REGEX = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\u2300-\u23FF]|[\u2B50-\u2B55]|[\uFE00-\uFE0F]|[\u200D]|[*_~`]/g;
         const sanitizedComponents = data.components.map((comp) => {
             if (comp.type === 'HEADER' && comp.format === 'TEXT' && comp.text) {
                 return {
                     ...comp,
                     text: comp.text
-                        .replace(/[\r\n]+/g, ' ')          // remove newlines
-                        .replace(/\*([^*]*)\*/g, '$1')     // strip *bold*
-                        .replace(/_([^_]*)_/g, '$1')       // strip _italic_
-                        .replace(/~([^~]*)~/g, '$1')       // strip ~strikethrough~
-                        .replace(/```([^`]*)```/g, '$1')   // strip ```code```
-                        // eslint-disable-next-line no-control-regex
-                        .replace(/[\u0000-\u001F\u007F]/g, '')  // strip control chars
+                        .replace(/[\r\n]+/g, ' ')
+                        .replace(EMOJI_AND_FORMAT_REGEX, '')
+                        .replace(/\s+/g, ' ')
                         .trim(),
+                };
+            }
+            if (comp.type === 'BUTTONS' && comp.buttons) {
+                return {
+                    ...comp,
+                    buttons: comp.buttons.map((btn: any) => {
+                        const b = { ...btn };
+                        if (b.text) {
+                            b.text = b.text
+                                .replace(/[\r\n]+/g, ' ')
+                                .replace(EMOJI_AND_FORMAT_REGEX, '')
+                                .replace(/\{\{\d+\}\}/g, '')
+                                .replace(/\s+/g, ' ')
+                                .trim()
+                                .slice(0, 25);
+                        }
+                        if (b.type === 'URL' && b.url && b.url.includes('{{1}}')) {
+                            b.url = b.url.replace('/{{1}}', '').replace('{{1}}', '');
+                            delete b.example;
+                        }
+                        return b;
+                    })
                 };
             }
             return comp;
@@ -388,7 +416,7 @@ export class TemplateService {
             } catch (e) { }
 
             // If template already exists in Meta with this language, treat as success
-            if (rawText.toLowerCase().includes('already exists') || errBody?.error?.error_user_title?.toLowerCase().includes('already exists')) {
+            if (rawText.toLowerCase().includes('already exists') || rawText.toLowerCase().includes('already english content') || errBody?.error?.error_user_title?.toLowerCase().includes('already exists')) {
                 logger.info(`[createTemplate] Template "${data.name}" already exists in Meta with this language`);
                 return {
                     id: errBody?.error?.error_data?.template_id || 'existing',

@@ -176,6 +176,26 @@ const sanitizeComponentsForMeta = (components: any[]): any[] => {
                 .trim();
             return { ...comp, text: cleanText };
         }
+        if (comp.type === 'BUTTONS' && comp.buttons) {
+            const cleanButtons = comp.buttons.map((btn: any) => {
+                const cleanBtn = { ...btn };
+                if (cleanBtn.text) {
+                    cleanBtn.text = cleanBtn.text
+                        .replace(/[\r\n]+/g, ' ')
+                        .replace(EMOJI_AND_FORMAT_REGEX, '')
+                        .replace(/\{\{\d+\}\}/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                        .slice(0, 25);
+                }
+                if (cleanBtn.type === 'URL' && cleanBtn.url && cleanBtn.url.includes('{{1}}')) {
+                    cleanBtn.url = cleanBtn.url.replace('/{{1}}', '').replace('{{1}}', '');
+                    delete cleanBtn.example;
+                }
+                return cleanBtn;
+            });
+            return { ...comp, buttons: cleanButtons };
+        }
         return comp;
     });
 };
@@ -293,7 +313,22 @@ export default function TemplatesPage() {
         }
 
         if (formFooter) comps.push({ type: 'FOOTER', text: formFooter });
-        if (formButtons.length > 0) comps.push({ type: 'BUTTONS', buttons: formButtons });
+        if (formButtons.length > 0) {
+            const cleanButtons = formButtons.map((btn: any) => {
+                const cleanBtn = { ...btn };
+                if (cleanBtn.text) {
+                    cleanBtn.text = cleanBtn.text
+                        .replace(/[\r\n]+/g, ' ')
+                        .replace(EMOJI_AND_FORMAT_REGEX, '')
+                        .replace(/\{\{\d+\}\}/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                        .slice(0, 25);
+                }
+                return cleanBtn;
+            });
+            comps.push({ type: 'BUTTONS', buttons: cleanButtons });
+        }
         return comps;
     };
 

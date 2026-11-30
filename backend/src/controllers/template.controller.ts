@@ -19,7 +19,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "View Match Pass", url: "https://turfhub.in/bookings/{{1}}" },
+                    { type: "URL", text: "View Match Pass", url: "https://turfhub.in/bookings" },
                     { type: "URL", text: "Turf Directions", url: "https://maps.google.com" }
                 ]
             }
@@ -56,7 +56,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "View Match Pass", url: "https://turfhub.in/bookings/{{1}}" },
+                    { type: "URL", text: "View Match Pass", url: "https://turfhub.in/bookings" },
                     { type: "URL", text: "Directions on Maps", url: "https://maps.google.com" }
                 ]
             }
@@ -76,7 +76,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
                 type: "BUTTONS",
                 buttons: [
                     { type: "URL", text: "Arena Navigation", url: "https://maps.google.com" },
-                    { type: "QUICK_REPLY", text: "On My Way 🏃" }
+                    { type: "QUICK_REPLY", text: "On My Way" }
                 ]
             }
         ]
@@ -106,7 +106,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "Rate Pitch & Review", url: "https://turfhub.in/reviews/new" }
+                    { type: "URL", text: "Rate Pitch and Review", url: "https://turfhub.in/reviews/new" }
                 ]
             }
         ]

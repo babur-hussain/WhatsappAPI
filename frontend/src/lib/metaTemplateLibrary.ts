@@ -66,7 +66,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                     {
                         "type": "URL",
                         "text": "View Match Pass",
-                        "url": "https://turfhub.in/bookings/{{1}}"
+                        "url": "https://turfhub.in/bookings"
                     },
                     {
                         "type": "URL",
@@ -139,7 +139,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                     {
                         "type": "URL",
                         "text": "View Match Pass",
-                        "url": "https://turfhub.in/bookings/{{1}}"
+                        "url": "https://turfhub.in/bookings"
                     },
                     {
                         "type": "URL",
@@ -182,7 +182,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                     },
                     {
                         "type": "QUICK_REPLY",
-                        "text": "On My Way 🏃"
+                        "text": "On My Way"
                     }
                 ]
             }
@@ -239,7 +239,7 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                 "buttons": [
                     {
                         "type": "URL",
-                        "text": "Rate Pitch & Review",
+                        "text": "Rate Pitch and Review",
                         "url": "https://turfhub.in/reviews/new"
                     }
                 ]
@@ -976,15 +976,15 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                 "buttons": [
                     {
                         "type": "QUICK_REPLY",
-                        "text": "⭐ Excellent"
+                        "text": "Excellent"
                     },
                     {
                         "type": "QUICK_REPLY",
-                        "text": "👍 Good"
+                        "text": "Good"
                     },
                     {
                         "type": "QUICK_REPLY",
-                        "text": "👎 Poor"
+                        "text": "Poor"
                     }
                 ]
             }
@@ -1058,15 +1058,15 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                 "buttons": [
                     {
                         "type": "QUICK_REPLY",
-                        "text": "😀 Satisfied"
+                        "text": "Satisfied"
                     },
                     {
                         "type": "QUICK_REPLY",
-                        "text": "😐 Neutral"
+                        "text": "Neutral"
                     },
                     {
                         "type": "QUICK_REPLY",
-                        "text": "😞 Unsatisfied"
+                        "text": "Unsatisfied"
                     }
                 ]
             }
@@ -1815,11 +1815,11 @@ export const META_DEFAULT_TEMPLATES: MetaTemplate[] = [
                 "buttons": [
                     {
                         "type": "QUICK_REPLY",
-                        "text": "👍 Looks great"
+                        "text": "Looks great"
                     },
                     {
                         "type": "QUICK_REPLY",
-                        "text": "👎 Issue"
+                        "text": "Issue"
                     }
                 ]
             }
