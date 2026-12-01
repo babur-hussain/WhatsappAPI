@@ -19,7 +19,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "View Match Pass", url: "https://turfhub.in/bookings" },
+                    { type: "URL", text: "View Match Pass", url: "https://turf-hub-nine.vercel.app/me/bookings" },
                     { type: "URL", text: "Turf Directions", url: "https://maps.google.com" }
                 ]
             }
@@ -38,7 +38,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "Open Walk-in Register", url: "https://owner.turfhub.in/bookings" }
+                    { type: "URL", text: "Open Walk-in Register", url: "https://turf-hub-k6zf.vercel.app/bookings" }
                 ]
             }
         ]
@@ -56,7 +56,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "View Match Pass", url: "https://turfhub.in/bookings" },
+                    { type: "URL", text: "View Match Pass", url: "https://turf-hub-nine.vercel.app/me/bookings" },
                     { type: "URL", text: "Directions on Maps", url: "https://maps.google.com" }
                 ]
             }
@@ -106,7 +106,7 @@ const TURFHUB_DEFAULT_TEMPLATES = [
             {
                 type: "BUTTONS",
                 buttons: [
-                    { type: "URL", text: "Rate Pitch and Review", url: "https://turfhub.in/reviews/new" }
+                    { type: "URL", text: "Rate Pitch and Review", url: "https://turf-hub-nine.vercel.app/me/reviews" }
                 ]
             }
         ]
